@@ -1,0 +1,212 @@
+# Specs — Message Delivery
+
+Contracts each component must satisfy. Roadmap items point to the section IDs below (`S1`…`S15`). Terms follow [GLOSSARY.md](../GLOSSARY.md). Architecture rationale lives in [design.md](design.md).
+
+---
+
+## S1. Message model
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `messageId` | string (UUID v4) | yes after Submission | Assigned by the BFF and never changes |
+| `source` | string (E.164) | yes | See S2 |
+| `destination` | string (E.164) | yes | See S2 |
+| `originalText` | string | yes | See S3 |
+| `translatedText` | string | no | Omitted when absent (never `null` or `""` downstream of the BFF) |
+| `submittedAt` | string (ISO-8601 UTC instant) | yes after Submission | Set by the BFF |
+
+The same field names (camelCase) are used on every hop: the HTTP API, the AMQP body, the MongoDB document (with `_id` = `messageId`) and the Subscriber request.
+
+## S2. Phone numbers
+
+- Accepted input: any string that becomes a valid number once spaces, `(`, `)`, `-` and `.` are stripped. An optional leading `+55` or `55` may appear. Examples: `(11) 99999-8888`, `11 999998888`, `+55 11 99999-8888`, `5511999998888`.
+- Normalized form: `+55` + DDD (2 digits) + `9` + 8 digits. Regex `^\+55[1-9][1-9]9\d{8}$`.
+- The DDD must belong to the ANATEL list of 67 area codes: 11–19, 21, 22, 24, 27, 28, 31–35, 37, 38, 41–46, 47–49, 51, 53–55, 61–69, 71, 73–75, 77, 79, 81–89, 91–99.
+- Landlines, non-Brazilian numbers and unknown DDDs are rejected.
+- Source may equal Destination.
+- The BFF validates and normalizes; it is the only place that does. Downstream services trust the E.164 form.
+- Masking for logs: keep `+55`, the DDD and the first digit, mask 4, keep the last 4. `+5511999998888` → `+55119****8888`.
+
+**Tests**: table-driven over valid loose formats, each invalid DDD class, landline, wrong length, letters, empty.
+
+## S3. Text rules
+
+- `originalText`: required. After trim, 1–1000 characters (Unicode code points).
+- `translatedText`: optional. `null`, a missing field, or blank after trim all mean absent. When present, 1–1000 characters after trim.
+- Equal original and translated texts are allowed.
+
+## S4. BFF API
+
+`POST /api/messages`, `Content-Type: application/json`
+
+Request:
+```json
+{ "source": "(11) 99999-8888", "destination": "21988887777", "originalText": "Olá", "translatedText": "Hello" }
+```
+
+Responses:
+
+| Status | When | Body |
+|---|---|---|
+| `202 Accepted` | Valid, published and confirmed by the broker | `{ "messageId": "<uuid>" }` |
+| `400 Bad Request` | Validation failed | `{ "errors": [ { "field": "source", "message": "…" } ] }`, one entry per invalid field |
+| `503 Service Unavailable` | Broker unreachable, publish nacked, or confirm timeout (default 5 s) | `{ "error": "broker_unavailable" }` |
+
+- Unknown JSON fields are ignored. Malformed JSON gives `400` with `field: "body"`.
+- Exception-to-response mapping happens in one exception mapper per service.
+- Config: `bff.publish.confirm-timeout=5s`.
+
+**Tests**: `@QuarkusTest` with RabbitMQ Dev Service. Cases: 202 publishes the normalized message, 400 per rule, 503 when the channel is down.
+
+## S5. Broker message (AMQP)
+
+- Exchange `messages`, routing key `message.submitted`, `content_type=application/json`, `delivery_mode=2`, `message_id=<messageId>`.
+- Body: the S1 Message as JSON (normalized).
+- Headers: W3C `traceparent` / `tracestate`, added by OTel instrumentation.
+- Topology: see design §3.
+
+## S6. Message Processor
+
+Incoming channel `messages-in`, queue `message-processor.messages`, prefetch 10, `failure-strategy=reject`.
+
+For each message:
+1. Parse the body. If it is unparseable or fails the S1 invariants: log at ERROR, then reject. It goes to the DLQ without being recorded.
+2. Upsert into MongoDB (S7). Insert with `status=RECEIVED`, `attempts=0`, `receivedAt=now`. If the document already exists, leave the fields untouched.
+3. Deliver to the Subscriber (S8):
+   - Timeout `processor.delivery.timeout=2s`.
+   - `@Retry` with `maxRetries=3`, delay 1 s, exponential factor 2, jitter 200 ms.
+   - Retry on 5xx, timeouts and connection errors. Abort on 4xx.
+   - Each Attempt increments `attempts`.
+4. On 2xx: set `status=DELIVERED` and `deliveredAt=now`, then ack.
+5. On abort or exhausted retries: set `status=FAILED`, then reject (`requeue=false`).
+
+All retry values are configurable, using Fault Tolerance config keys under `processor.delivery.*`. Callers never pass them. The Subscriber base URL is `quarkus.rest-client.subscriber.url`.
+
+**Tests**: `@QuarkusTest` with RabbitMQ + Mongo Dev Services and WireMock for the Subscriber. Cases:
+- 202 gives DELIVERED, attempts=1, acked.
+- 503 ×4 gives FAILED, attempts=4, message in DLQ.
+- 400 gives FAILED, attempts=1, DLQ.
+- Redelivered duplicate gives 1 document.
+- Malformed body goes to the DLQ with no document.
+
+## S7. MongoDB document
+
+Database `message_delivery`, collection `messages`. The shape is in design §4.
+
+- `_id` = `messageId`.
+- `status` ∈ `RECEIVED | DELIVERED | FAILED`.
+- `attempts` is an int.
+- `receivedAt` and `deliveredAt` are instants; `deliveredAt` only when DELIVERED.
+- `translatedText` is omitted when absent.
+- Index `{status: 1, receivedAt: -1}`.
+
+## S8. Subscriber endpoint
+
+`POST /api/messages`, body = S1 Message JSON.
+
+| Status | When |
+|---|---|
+| `202 Accepted` | Message parsed. CloudEvent logged (S9). |
+| `400 Bad Request` | Malformed JSON or missing required fields |
+| injected `4xx`/`5xx` or delay | Failure injection (S10) |
+
+Duplicates (same `messageId`) are accepted and logged again.
+
+## S9. CloudEvent (built in Subscriber only)
+
+One INFO log line per accepted Delivery, whose message is the structured-mode JSON envelope ([CloudEvents 1.0](https://github.com/cloudevents/spec)). Built with the CloudEvents Java SDK (`cloudevents-core` + `cloudevents-json-jackson`).
+
+```json
+{
+  "specversion": "1.0",
+  "id": "<messageId>",
+  "source": "/message-processor",
+  "type": "br.com.lazarin.message.received",
+  "subject": "+55219****7777",
+  "time": "2026-12-01T12:00:00.170Z",
+  "datacontenttype": "application/json",
+  "data": {
+    "messageId": "<messageId>",
+    "source": "+55119****8888",
+    "destination": "+55219****7777",
+    "originalText": "Olá",
+    "translatedText": "Hello",
+    "submittedAt": "2026-12-01T12:00:00Z"
+  }
+}
+```
+
+- `time` is the time of receipt.
+- Phones are masked in both `subject` and `data`.
+- Building the envelope is the job of one module (`CloudEventLogger`); nothing else knows about CloudEvents. See [ADR-0002](adr/0002-cloudevents-only-in-subscriber.md).
+
+**Tests**: unit test that the envelope has the exact attributes, masked phones, and omits absent `translatedText`.
+
+## S10. Failure injection (Subscriber)
+
+| Key | Values | Default |
+|---|---|---|
+| `subscriber.fail-mode` | `none`, `4xx` (answers 400), `5xx` (answers 503), `timeout` (sleeps `subscriber.fail-delay`, default 5 s, then 202) | `none` |
+| `subscriber.fail-rate` | 0.0–1.0, the probability that a request is affected | `1.0` |
+
+Applied before the CloudEvent is logged. Injected failures log at WARN with `messageId`.
+
+## S11. Logging and PII
+
+- Every service logs these events with `messageId` in the MDC:
+  - Submission accepted or rejected (BFF)
+  - publish confirmed or failed (BFF)
+  - received, each Attempt with outcome, delivered, failed (Processor)
+  - received, CloudEvent, injected failure (Subscriber)
+- Production mode: JSON console logs + OTel log export. Dev mode: human-readable console.
+- Phones are always masked in logs (S2). Texts are logged only inside the Subscriber CloudEvent.
+- Exactly one masking function per service. A unit test asserts that no raw E.164 pattern reaches the log output of an integration test.
+
+## S12. Observability
+
+- Extensions: `quarkus-opentelemetry`, `quarkus-micrometer-opentelemetry`; `quarkus-observability-devservices-lgtm` for dev and test only.
+- `quarkus.application.name` = service name. `quarkus.otel.logs.enabled=true`. OTLP endpoint `quarkus.otel.exporter.otlp.endpoint` (compose: `http://otel-collector:4317`).
+- Trace propagation BFF → AMQP → Processor → Subscriber must give a single trace ID across all four spans.
+- Collector config `infra/otel-collector/config.yaml`: receivers `otlp`; exporters `elasticsearch` (logs), `prometheus` (metrics, scraped by Prometheus), `otlp/tempo` (traces).
+- Grafana: provisioned datasources (Prometheus, Tempo, with trace-to-logs links disabled for Elastic) and dashboards:
+  - `bff.json`: HTTP server RED, AMQP publish rate, confirm latency, JVM
+  - `message-processor.json`: consume rate, Delivery attempts/outcomes, retry counts, Mongo ops, HTTP client latency, JVM
+  - `subscriber-service.json`: HTTP server RED, injected failures, JVM
+- Kibana: data view on the logs index; "Message pipeline" dashboard with a log stream filtered by `messageId`, error count per service, and Delivery outcome counts.
+
+## S13. Front end (Next.js)
+
+- Single page with the form (S1 input fields). Translated text is visibly optional.
+- Submits through a Server Action that calls the BFF at `BFF_URL` (server-only env var). The browser never calls the BFF.
+- Light client validation mirrors S2 and S3 for UX. BFF errors (`400`) are mapped to field messages. `503` shows a "try again" banner.
+- On `202`, shows the Message ID with a copy button and resets the form.
+- OTel Node instrumentation exports traces to the Collector and propagates `traceparent` to the BFF.
+
+**Tests**: one Playwright happy path (M4).
+
+## S14. Build and runtime
+
+- Gradle Kotlin DSL multi-project. Root `settings.gradle.kts` includes the three services. Shared Java 25 toolchain and Quarkus platform BOM.
+- Each service: `quarkus-container-image-docker` with `src/main/docker/Dockerfile.jvm`, image `message-delivery/<service>`.
+- `infra/docker-compose.yml`:
+  - Profile `full`: all services + infra.
+  - Profile `infra`: only RabbitMQ (management), MongoDB, observability.
+  - Health checks on RabbitMQ, Mongo and Elasticsearch, with `depends_on: condition: service_healthy`.
+- Dev Services configured so `quarkusDev` needs no manual infra (RabbitMQ exchanges and queues pre-declared via `quarkus.rabbitmq.devservices.*`).
+- Ports (compose): FE 3000, BFF 8080, Processor 8081, Subscriber 8082, RabbitMQ 5672/15672, Mongo 27017, Grafana 3001, Kibana 5601, Prometheus 9090, Elasticsearch 9200.
+
+## S15. Testing
+
+| Level | Scope | Tooling |
+|---|---|---|
+| Unit | Phone normalization, text rules, masking, CloudEvent building, delivery outcome classification | JUnit 5, AssertJ |
+| Integration | Each service with real RabbitMQ/Mongo via Dev Services, Subscriber via WireMock | `@QuarkusTest`, Quarkus WireMock |
+| End-to-end smoke | Compose stack: POST to BFF, poll Mongo for DELIVERED, assert the Subscriber log contains a CloudEvent with that `id` | Script or JUnit test run against compose |
+| UI | Happy path through the form | Playwright |
+
+Per roadmap item:
+- Unit and integration tests for the touched spec sections are required. Integration tests need Docker, because Dev Services start real RabbitMQ and MongoDB containers.
+- From M0.5 on, the compose stack must start with all health checks passing.
+- From M4.1 on, the end-to-end smoke test must also pass.
+
+Every PRD acceptance criterion (AC-1…AC-9) is covered by at least one automated test or a documented manual check in M4.
