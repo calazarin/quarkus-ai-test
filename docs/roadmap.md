@@ -1,0 +1,134 @@
+# Roadmap — Message Delivery
+
+Tracks every deliverable with its status and dependencies. One item = one PR. The rules for working an item are in [AGENTS.md](../AGENTS.md#per-item-workflow). Contracts live in [specs.md](specs.md).
+
+**Status values**: `todo` · `in-progress` · `blocked` (reason required in Notes) · `done`.
+An item may move to `in-progress` only when every item in **Depends on** is `done`. **Blocks** is the inverse of **Depends on**. Keep both columns in sync when editing.
+
+## Summary
+
+| todo | in-progress | blocked | done | total (scheduled) |
+|---|---|---|---|---|
+| 29 | 0 | 0 | 0 | 29 |
+
+Each milestone ends with the system runnable via `docker compose --profile full up`. Update the summary in the same change as any status change.
+
+## Dependency graph
+
+```mermaid
+graph LR
+  M0_1[M0.1] --> M0_2[M0.2]
+  M0_2[M0.2] --> M0_5[M0.5]
+  M0_3[M0.3] --> M0_5[M0.5]
+  M0_4[M0.4] --> M0_5[M0.5]
+  M0_2[M0.2] --> M1_1[M1.1]
+  M1_1[M1.1] --> M1_2[M1.2]
+  M1_2[M1.2] --> M1_3[M1.3]
+  M1_2[M1.2] --> M1_4[M1.4]
+  M0_4[M0.4] --> M1_5[M1.5]
+  M1_2[M1.2] --> M1_5[M1.5]
+  M0_2[M0.2] --> M2_1[M2.1]
+  M2_1[M2.1] --> M2_2[M2.2]
+  M2_1[M2.1] --> M2_3[M2.3]
+  M0_2[M0.2] --> M2_4[M2.4]
+  M1_3[M1.3] --> M2_4[M2.4]
+  M2_4[M2.4] --> M2_5[M2.5]
+  M2_5[M2.5] --> M2_6[M2.6]
+  M2_1[M2.1] --> M2_6[M2.6]
+  M2_4[M2.4] --> M2_7[M2.7]
+  M0_5[M0.5] --> M2_8[M2.8]
+  M1_3[M1.3] --> M2_8[M2.8]
+  M1_5[M1.5] --> M2_8[M2.8]
+  M2_2[M2.2] --> M2_8[M2.8]
+  M2_6[M2.6] --> M2_8[M2.8]
+  M0_2[M0.2] --> M3_1[M3.1]
+  M0_3[M0.3] --> M3_2[M3.2]
+  M3_1[M3.1] --> M3_2[M3.2]
+  M1_5[M1.5] --> M3_3[M3.3]
+  M3_2[M3.2] --> M3_3[M3.3]
+  M2_8[M2.8] --> M3_4[M3.4]
+  M3_3[M3.3] --> M3_4[M3.4]
+  M2_8[M2.8] --> M3_5[M3.5]
+  M3_2[M3.2] --> M3_5[M3.5]
+  M2_8[M2.8] --> M3_6[M3.6]
+  M3_2[M3.2] --> M3_6[M3.6]
+  M2_8[M2.8] --> M4_1[M4.1]
+  M4_1[M4.1] --> M4_2[M4.2]
+  M2_3[M2.3] --> M4_2[M4.2]
+  M1_4[M1.4] --> M4_3[M4.3]
+  M2_2[M2.2] --> M4_3[M4.3]
+  M2_7[M2.7] --> M4_3[M4.3]
+  M2_8[M2.8] --> M4_4[M4.4]
+  M3_4[M3.4] --> M4_5[M4.5]
+  M3_5[M3.5] --> M4_5[M4.5]
+  M3_6[M3.6] --> M4_5[M4.5]
+  M4_1[M4.1] --> M4_5[M4.5]
+  M4_2[M4.2] --> M4_5[M4.5]
+  M4_3[M4.3] --> M4_5[M4.5]
+  M4_4[M4.4] --> M4_5[M4.5]
+```
+
+## M0 — Skeleton — repo, build, infra baseline
+
+| ID | Item | Status | Depends on | Blocks | Spec | Notes |
+|---|---|---|---|---|---|---|
+| M0.1 | Gradle multi-project root, Java 25 toolchain, Quarkus BOM; prove Java 25 builds | todo | — | M0.2 | [S14](specs.md#s14-build-and-runtime) | |
+| M0.2 | Scaffold bff, message-processor, subscriber-service (package layout, health, Dockerfile.jvm) | todo | M0.1 | M0.5, M1.1, M2.1, M2.4, M3.1 | [S14](specs.md#s14-build-and-runtime) | |
+| M0.3 | Compose `infra` profile: RabbitMQ (management) + MongoDB with health checks | todo | — | M0.5, M3.2 | [S14](specs.md#s14-build-and-runtime) | |
+| M0.4 | Scaffold Next.js app + Dockerfile | todo | — | M0.5, M1.5 | [S13](specs.md#s13-front-end-nextjs) | |
+| M0.5 | Compose `full` profile running all four app containers | todo | M0.2, M0.3, M0.4 | M2.8 | [S14](specs.md#s14-build-and-runtime) | |
+
+## M1 — Submission — BFF and front end
+
+| ID | Item | Status | Depends on | Blocks | Spec | Notes |
+|---|---|---|---|---|---|---|
+| M1.1 | BFF domain: Message, PhoneNumber (BR normalization + DDD list), text rules | todo | M0.2 | M1.2 | [S1](specs.md#s1-message-model), [S2](specs.md#s2-phone-numbers), [S3](specs.md#s3-text-rules) | |
+| M1.2 | BFF `POST /api/messages` with 400 field errors and single exception mapper | todo | M1.1 | M1.3, M1.4, M1.5 | [S4](specs.md#s4-bff-api) | |
+| M1.3 | BFF publish with confirms (202 after confirm, 503 on failure), Dev Services topology | todo | M1.2 | M2.4, M2.8 | [S4](specs.md#s4-bff-api), [S5](specs.md#s5-broker-message-amqp) | |
+| M1.4 | BFF logging: phone masking + messageId MDC | todo | M1.2 | M4.3 | [S11](specs.md#s11-logging-and-pii) | |
+| M1.5 | Next.js form + Server Action + error/503/success UX | todo | M0.4, M1.2 | M2.8, M3.3 | [S13](specs.md#s13-front-end-nextjs) | |
+
+## M2 — Delivery — Processor and Subscriber
+
+| ID | Item | Status | Depends on | Blocks | Spec | Notes |
+|---|---|---|---|---|---|---|
+| M2.1 | Subscriber `POST /api/messages` (202/400) | todo | M0.2 | M2.2, M2.3, M2.6 | [S8](specs.md#s8-subscriber-endpoint) | |
+| M2.2 | Subscriber CloudEventLogger (structured, masked) | todo | M2.1 | M2.8, M4.3 | [S9](specs.md#s9-cloudevent-built-in-subscriber-only), [S11](specs.md#s11-logging-and-pii) | |
+| M2.3 | Subscriber failure injection (`fail-mode`, `fail-rate`) | todo | M2.1 | M4.2 | [S10](specs.md#s10-failure-injection-subscriber) | |
+| M2.4 | Processor consumer, queue + DLX/DLQ topology, malformed → reject | todo | M0.2, M1.3 | M2.5, M2.7 | [S5](specs.md#s5-broker-message-amqp), [S6](specs.md#s6-message-processor) | |
+| M2.5 | Processor Mongo upsert, status model, index | todo | M2.4 | M2.6, L.1 | [S6](specs.md#s6-message-processor), [S7](specs.md#s7-mongodb-document) | |
+| M2.6 | Processor Delivery: SubscriberClient, retry/abort, ack/reject, status updates | todo | M2.5, M2.1 | M2.8, L.2, L.3 | [S6](specs.md#s6-message-processor) | |
+| M2.7 | Processor logging: masking + messageId MDC + Attempt outcomes | todo | M2.4 | M4.3 | [S11](specs.md#s11-logging-and-pii) | |
+| M2.8 | Pipeline runs end to end in compose `full` (milestone gate) | todo | M0.5, M1.3, M1.5, M2.2, M2.6 | M3.4, M3.5, M3.6, M4.1, M4.4 | [S14](specs.md#s14-build-and-runtime) | |
+
+## M3 — Observability
+
+| ID | Item | Status | Depends on | Blocks | Spec | Notes |
+|---|---|---|---|---|---|---|
+| M3.1 | OTel + Micrometer-OTel extensions and OTLP config in all services (LGTM in dev) | todo | M0.2 | M3.2 | [S12](specs.md#s12-observability) | |
+| M3.2 | Compose observability: OTel Collector, Elasticsearch, Kibana, Prometheus, Tempo, Grafana | todo | M0.3, M3.1 | M3.3, M3.5, M3.6 | [S12](specs.md#s12-observability) | |
+| M3.3 | Next.js OTel instrumentation + traceparent to BFF | todo | M1.5, M3.2 | M3.4 | [S12](specs.md#s12-observability), [S13](specs.md#s13-front-end-nextjs) | |
+| M3.4 | Single trace FE → BFF → AMQP → Processor → Subscriber verified | todo | M2.8, M3.3 | M4.5 | [S12](specs.md#s12-observability) | |
+| M3.5 | Grafana dashboards per service, provisioned | todo | M2.8, M3.2 | M4.5 | [S12](specs.md#s12-observability) | |
+| M3.6 | Kibana data view + Message pipeline dashboard via init container | todo | M2.8, M3.2 | M4.5 | [S12](specs.md#s12-observability) | |
+
+## M4 — Verification and hardening
+
+| ID | Item | Status | Depends on | Blocks | Spec | Notes |
+|---|---|---|---|---|---|---|
+| M4.1 | Compose end-to-end smoke test (AC-1, AC-2) | todo | M2.8 | M4.2, M4.5 | [S15](specs.md#s15-testing) | Once done, the smoke test becomes part of every item's definition of done. |
+| M4.2 | Failure scenario tests: retries, 4xx, broker down (AC-3, AC-4, AC-5) | todo | M4.1, M2.3 | M4.5 | [S15](specs.md#s15-testing) | |
+| M4.3 | PII leak test — no raw phone in logs (AC-9) | todo | M1.4, M2.2, M2.7 | M4.5 | [S11](specs.md#s11-logging-and-pii), [S15](specs.md#s15-testing) | |
+| M4.4 | Playwright happy path | todo | M2.8 | M4.5 | [S15](specs.md#s15-testing) | |
+| M4.5 | Hardening: README, AC checklist (AC-6, AC-7, AC-8), docs refresh | todo | M3.4, M3.5, M3.6, M4.1, M4.2, M4.3, M4.4 | L.4, L.5, L.6 | all | |
+
+## Later
+
+| ID | Item | Status | Depends on | Blocks | Spec | Notes |
+|---|---|---|---|---|---|---|
+| L.1 | Message status query endpoint | todo | M2.5 | — | — | |
+| L.2 | DLQ redrive tool | todo | M2.6 | — | — | |
+| L.3 | Delayed-queue retry (supersede in-process backoff, new ADR) | todo | M2.6 | — | — | |
+| L.4 | Native images | todo | M4.5 | — | — | |
+| L.5 | Authentication | todo | M4.5 | — | — | |
+| L.6 | Kubernetes deployment | todo | M4.5 | — | — | |
