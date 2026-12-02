@@ -9,7 +9,7 @@ An item may move to `in-progress` only when every item in **Depends on** is `don
 
 | todo | in-progress | blocked | done | total (scheduled) |
 |---|---|---|---|---|
-| 29 | 0 | 0 | 0 | 29 |
+| 28 | 0 | 0 | 1 | 29 |
 
 Each milestone ends with the system runnable via `docker compose --profile full up`. Update the summary in the same change as any status change.
 
@@ -72,8 +72,8 @@ graph LR
 
 | ID | Item | Status | Depends on | Blocks | Spec | Notes |
 |---|---|---|---|---|---|---|
-| M0.1 | Gradle multi-project root, Java 25 toolchain, Quarkus BOM; prove Java 25 builds | todo | — | M0.2 | [S14](specs.md#s14-build-and-runtime) | |
-| M0.2 | Scaffold bff, message-processor, subscriber-service (package layout, health, Dockerfile.jvm) | todo | M0.1 | M0.5, M1.1, M2.1, M2.4, M3.1 | [S14](specs.md#s14-build-and-runtime) | |
+| M0.1 | Gradle multi-project root, Java 25 toolchain, Quarkus BOM; prove Java 25 builds | done | — | M0.2 | [S14](specs.md#s14-build-and-runtime) | Quarkus 3.40.2; JDK 25 auto-provisioned by the Gradle toolchain; minimal `bff` module proves boot. |
+| M0.2 | Scaffold message-processor and subscriber-service; api/domain/infra layout, health and Dockerfile.jvm for all three (bff skeleton exists since M0.1) | todo | M0.1 | M0.5, M1.1, M2.1, M2.4, M3.1 | [S14](specs.md#s14-build-and-runtime) | |
 | M0.3 | Compose `infra` profile: RabbitMQ (management) + MongoDB with health checks | todo | — | M0.5, M3.2 | [S14](specs.md#s14-build-and-runtime) | |
 | M0.4 | Scaffold Next.js app + Dockerfile | todo | — | M0.5, M1.5 | [S13](specs.md#s13-front-end-nextjs) | |
 | M0.5 | Compose `full` profile running all four app containers | todo | M0.2, M0.3, M0.4 | M2.8 | [S14](specs.md#s14-build-and-runtime) | |

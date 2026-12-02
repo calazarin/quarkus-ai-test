@@ -186,7 +186,7 @@ Applied before the CloudEvent is logged. Injected failures log at WARN with `mes
 
 ## S14. Build and runtime
 
-- Gradle Kotlin DSL multi-project. Root `settings.gradle.kts` includes the three services. Shared Java 25 toolchain and Quarkus platform BOM.
+- Gradle Groovy DSL multi-project. Root `settings.gradle` includes the three services. The convention plugin `buildSrc/src/main/groovy/message-delivery.quarkus-service.gradle` sets the Java 25 toolchain and Quarkus platform BOM; versions live in `gradle/libs.versions.toml`.
 - Each service: `quarkus-container-image-docker` with `src/main/docker/Dockerfile.jvm`, image `message-delivery/<service>`.
 - `infra/docker-compose.yml`:
   - Profile `full`: all services + infra.

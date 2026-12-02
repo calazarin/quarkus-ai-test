@@ -49,7 +49,7 @@ docker compose -f infra/docker-compose.yml --profile infra up -d   # infra only
 docker compose -f infra/docker-compose.yml --profile full up --build  # whole system
 ```
 
-Docker must be running for Dev Services and integration tests.
+Docker must be running for Dev Services and integration tests. Only JDK 17+ is needed to launch Gradle: the first build downloads JDK 25 through the Gradle toolchain (foojay resolver). Versions live in `gradle/libs.versions.toml`; shared build policy lives in the convention plugin `buildSrc/src/main/groovy/message-delivery.quarkus-service.gradle`. A new service applies `id 'message-delivery.quarkus-service'` and lists only its Quarkus extensions.
 
 ## Conventions
 
@@ -60,7 +60,7 @@ Docker must be running for Dev Services and integration tests.
 - **PII**: never log a raw phone number. Use the service's single masking function. Message texts appear in logs only inside the Subscriber CloudEvent.
 - **Logging**: every line handled for a Message carries `messageId` in the MDC.
 - **Tests**: every item ships with the tests listed in its spec section. See "What 'tests' means" below.
-- **Java 25, Quarkus, Gradle Kotlin DSL.** Prefer Quarkus extensions over hand-rolled integration.
+- **Java 25, Quarkus, Gradle Groovy DSL** (build scripts are `*.gradle`, not `*.gradle.kts`). Prefer Quarkus extensions over hand-rolled integration.
 
 ### What "tests" means
 
