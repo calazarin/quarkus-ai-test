@@ -34,7 +34,7 @@ infra/                docker-compose, OTel Collector, Grafana, Prometheus, Tempo
 docs/                 PRD, design, specs, roadmap, ADRs
 ```
 
-Package layout per Quarkus service: `br.com.lazarin.<service>.{api,domain,infra}`. `domain` never imports broker, DB or HTTP types.
+Package layout per Quarkus service: `br.com.lazarin.<service>.{api,domain,infra}`; `api` exists only in services that expose HTTP endpoints of their own. `domain` never imports broker, DB or HTTP types. Each service's root `package-info.java` describes its role and layout.
 
 ## Commands
 
@@ -44,6 +44,7 @@ Package layout per Quarkus service: `br.com.lazarin.<service>.{api,domain,infra}
 ./gradlew :message-processor:quarkusDev
 ./gradlew :subscriber-service:quarkusDev
 ./gradlew :<service>:test                          # tests for one service
+./gradlew build -Dquarkus.container-image.build=true   # build + JVM images message-delivery/<service>
 (cd frontend && npm install && npm run dev)        # front end dev
 docker compose -f infra/docker-compose.yml --profile infra up -d   # infra only
 docker compose -f infra/docker-compose.yml --profile full up --build  # whole system

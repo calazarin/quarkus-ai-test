@@ -7,8 +7,8 @@ import io.quarkus.test.junit.QuarkusTest;
 import org.junit.jupiter.api.Test;
 
 /**
- * Proves the build baseline (roadmap M0.1): a Quarkus application built by the
- * shared convention plugin (Java 25 toolchain) boots and answers HTTP.
+ * Proves the service baseline: the application built by the shared
+ * convention plugin boots and reports itself live.
  */
 @QuarkusTest
 class BootstrapTest {

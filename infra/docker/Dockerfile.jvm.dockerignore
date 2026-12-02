@@ -1,0 +1,4 @@
+# Build context is a service directory; the image needs only its Quarkus app.
+# Per-Dockerfile ignore files are a BuildKit feature (default since Docker 23).
+*
+!build/quarkus-app

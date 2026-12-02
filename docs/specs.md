@@ -187,13 +187,15 @@ Applied before the CloudEvent is logged. Injected failures log at WARN with `mes
 ## S14. Build and runtime
 
 - Gradle Groovy DSL multi-project. Root `settings.gradle` includes the three services. The convention plugin `buildSrc/src/main/groovy/message-delivery.quarkus-service.gradle` sets the Java 25 toolchain and Quarkus platform BOM; versions live in `gradle/libs.versions.toml`.
-- Each service: `quarkus-container-image-docker` with `src/main/docker/Dockerfile.jvm`, image `message-delivery/<service>`.
+- Each service: `quarkus-container-image-docker` (added by the convention plugin) building the single shared `infra/docker/Dockerfile.jvm` (base `ubi10/openjdk-25-runtime`), image `message-delivery/<service>:<version>`. Build images with `./gradlew build -Dquarkus.container-image.build=true`.
+- Each service has a fixed HTTP port in its `application.properties` (see the port list below), the same in dev mode and inside containers; tests use a random port.
+- Every service is built, deployed and scaled independently: the Dockerfile is a shared recipe, but each service is its own image. In compose, only the front end and the BFF publish host ports; message-processor and subscriber-service are reachable only on the internal network, so they can be scaled (`docker compose up --scale message-processor=3`). Multiple processors share the queue as competing consumers.
 - `infra/docker-compose.yml`:
   - Profile `full`: all services + infra.
   - Profile `infra`: only RabbitMQ (management), MongoDB, observability.
   - Health checks on RabbitMQ, Mongo and Elasticsearch, with `depends_on: condition: service_healthy`.
 - Dev Services configured so `quarkusDev` needs no manual infra (RabbitMQ exchanges and queues pre-declared via `quarkus.rabbitmq.devservices.*`).
-- Ports (compose): FE 3000, BFF 8080, Processor 8081, Subscriber 8082, RabbitMQ 5672/15672, Mongo 27017, Grafana 3001, Kibana 5601, Prometheus 9090, Elasticsearch 9200.
+- Ports: FE 3000, BFF 8080, Processor 8081 (internal only), Subscriber 8082 (internal only), RabbitMQ 5672/15672, Mongo 27017, Grafana 3001, Kibana 5601, Prometheus 9090, Elasticsearch 9200.
 
 ## S15. Testing
 
