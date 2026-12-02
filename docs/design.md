@@ -145,8 +145,9 @@ In dev mode, the Processor reaches the Subscriber at a configurable URL. Run bot
 
 ```
 /
-├── settings.gradle.kts            # includes bff, message-processor, subscriber-service
-├── build.gradle.kts               # shared conventions (Java 25 toolchain, Quarkus BOM)
+├── settings.gradle                # includes bff, message-processor, subscriber-service
+├── gradle/libs.versions.toml      # versions (Quarkus platform)
+├── buildSrc/                      # convention plugin: Java 25 toolchain, Quarkus BOM
 ├── bff/
 ├── message-processor/
 ├── subscriber-service/
