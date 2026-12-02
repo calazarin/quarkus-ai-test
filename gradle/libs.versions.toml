@@ -1,0 +1,7 @@
+# Single source of truth for versions. buildSrc reads this catalog too.
+[versions]
+quarkus = "3.40.2"
+
+[libraries]
+quarkus-bom = { module = "io.quarkus.platform:quarkus-bom", version.ref = "quarkus" }
+quarkus-gradle-plugin = { module = "io.quarkus:io.quarkus.gradle.plugin", version.ref = "quarkus" }

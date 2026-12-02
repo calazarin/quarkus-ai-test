@@ -49,7 +49,7 @@ docker compose -f infra/docker-compose.yml --profile infra up -d   # infra only
 docker compose -f infra/docker-compose.yml --profile full up --build  # whole system
 ```
 
-Docker must be running for Dev Services and integration tests.
+Docker must be running for Dev Services and integration tests. Only JDK 17+ is needed to launch Gradle: the first build downloads JDK 25 through the Gradle toolchain (foojay resolver). Versions live in `gradle/libs.versions.toml`; shared build policy lives in the convention plugin `buildSrc/src/main/kotlin/message-delivery.quarkus-service.gradle.kts`. A new service applies `id("message-delivery.quarkus-service")` and lists only its Quarkus extensions.
 
 ## Conventions
 

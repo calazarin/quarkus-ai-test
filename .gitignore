@@ -1,0 +1,23 @@
+# Gradle
+.gradle/
+.kotlin/
+build/
+
+# Quarkus
+.quarkus/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+bin/
+
+# Node / Next.js
+node_modules/
+.next/
+
+# OS
+.DS_Store
