@@ -2,8 +2,8 @@ package br.com.lazarin.bff.api;
 
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.contains;
-import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.matchesPattern;
+import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.notNullValue;
 
 import io.quarkus.test.junit.QuarkusTest;
@@ -53,7 +53,7 @@ class MessageResourceTest {
         String supplied = "3f2b8c1e-0000-4000-8000-000000000001";
         post(VALID.replace("{\"source\"", "{\"messageId\":\"" + supplied + "\",\"source\""))
                 .statusCode(202)
-                .body("messageId", org.hamcrest.Matchers.not(supplied));
+                .body("messageId", not(supplied));
     }
 
     static Stream<Arguments> brokenRules() {
@@ -99,8 +99,7 @@ class MessageResourceTest {
         post(body)
                 .statusCode(400)
                 .contentType(ContentType.JSON)
-                .body("errors", hasSize(1))
-                .body("errors[0].field", org.hamcrest.Matchers.is("body"))
+                .body("errors.field", contains("body"))
                 .body("errors[0].message", notNullValue());
     }
 

@@ -1,6 +1,5 @@
 package br.com.lazarin.bff.api;
 
-import br.com.lazarin.bff.domain.FieldError;
 import br.com.lazarin.bff.domain.Message;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.POST;
@@ -8,7 +7,6 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import java.time.Clock;
-import java.util.List;
 import java.util.UUID;
 import org.jboss.resteasy.reactive.ResponseStatus;
 
@@ -33,9 +31,6 @@ public class MessageResource {
     @Produces(MediaType.APPLICATION_JSON)
     @ResponseStatus(202)
     public SubmissionResponse submit(SubmissionRequest request) {
-        if (request == null) {
-            throw new RejectedSubmissionException(List.of(new FieldError("body", "is required")));
-        }
         Message.Submission submission = Message.submit(
                 CLOCK,
                 request.source(),
