@@ -102,7 +102,7 @@ graph LR
 |---|---|---|---|---|---|---|
 | M2.1 | Subscriber `POST /api/messages` (202/400) | done | M0.2 | M2.2, M2.3, M2.6 | [S8](specs.md#s8-subscriber-endpoint) | Logs a plain "Delivery received" line with `messageId` in the MDC; the CloudEvent log is M2.2, failure injection M2.3. |
 | M2.2 | Subscriber CloudEventLogger (structured, masked) | done | M2.1 | M2.8, M4.3 | [S9](specs.md#s9-cloudevent-built-in-subscriber-only), [S11](specs.md#s11-logging-and-pii) | JSON console logs in `prod` for the Subscriber; OTel log export comes with M3.1. CloudEvents SDK 3.0.0, the `cloudevents-api` version the Quarkus BOM pins. |
-| M2.3 | Subscriber failure injection (`fail-mode`, `fail-rate`) | todo | M2.1 | M4.2 | [S10](specs.md#s10-failure-injection-subscriber) | |
+| M2.3 | Subscriber failure injection (`fail-mode`, `fail-rate`) | todo | M2.1 | M4.2 | [S10](specs.md#s10-failure-injection-subscriber) | The `messageId` MDC is set inside `MessageResource.receive`. A failure-injection filter runs before it, so the MDC scope must cover the whole request for injected-failure WARN lines to carry `messageId` (S10, S11). |
 | M2.4 | Processor consumer, queue + DLX/DLQ topology, malformed → reject | todo | M0.2, M1.3 | M2.5, M2.7 | [S5](specs.md#s5-broker-message-amqp), [S6](specs.md#s6-message-processor) | |
 | M2.5 | Processor Mongo upsert, status model, index | todo | M2.4 | M2.6, L.1 | [S6](specs.md#s6-message-processor), [S7](specs.md#s7-mongodb-document) | |
 | M2.6 | Processor Delivery: SubscriberClient, retry/abort, ack/reject, status updates | todo | M2.5, M2.1 | M2.8, L.2, L.3 | [S6](specs.md#s6-message-processor) | |
