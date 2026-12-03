@@ -52,7 +52,8 @@ Responses:
 | `400 Bad Request` | Validation failed | `{ "errors": [ { "field": "source", "message": "…" } ] }`, one entry per invalid field |
 | `503 Service Unavailable` | Broker unreachable, publish nacked, or confirm timeout (default 5 s) | `{ "error": "broker_unavailable" }` |
 
-- Unknown JSON fields are ignored. Malformed JSON gives `400` with `field: "body"`.
+- Unknown JSON fields are ignored. Malformed JSON, a missing body, a body that is not a JSON object, or a field holding an object or array gives `400` with a single `field: "body"` entry. Numbers and booleans are read as text and then validated.
+- Other HTTP failures (e.g. `405`, `415`) keep the framework's response.
 - Exception-to-response mapping happens in one exception mapper per service.
 - Config: `bff.publish.confirm-timeout=5s`.
 
