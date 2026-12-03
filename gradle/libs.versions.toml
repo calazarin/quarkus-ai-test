@@ -6,4 +6,4 @@ assertj = "3.27.3"
 [libraries]
 quarkus-bom = { module = "io.quarkus.platform:quarkus-bom", version.ref = "quarkus" }
 assertj-core = { module = "org.assertj:assertj-core", version.ref = "assertj" }
-quarkus-gradle-plugin ={ module = "io.quarkus:io.quarkus.gradle.plugin", version.ref = "quarkus" }
+quarkus-gradle-plugin = {module = "io.quarkus:io.quarkus.gradle.plugin", version.ref = "quarkus" }

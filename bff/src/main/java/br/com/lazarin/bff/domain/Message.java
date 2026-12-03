@@ -58,8 +58,8 @@ public record Message(
             String originalText,
             String translatedText) {
         List<FieldError> errors = new ArrayList<>();
-        Optional<PhoneNumber> src = phone("source", source, errors);
-        Optional<PhoneNumber> dst = phone("destination", destination, errors);
+        String src = normalizedPhone("source", source, errors);
+        String dst = normalizedPhone("destination", destination, errors);
         String original = text("originalText", originalText, true, errors);
         String translated = text("translatedText", translatedText, false, errors);
         if (!errors.isEmpty()) {
@@ -67,19 +67,21 @@ public record Message(
         }
         return new Submission.Accepted(new Message(
                 UUID.randomUUID(),
-                src.orElseThrow().e164(),
-                dst.orElseThrow().e164(),
+                src,
+                dst,
                 original,
                 translated,
                 clock.instant()));
     }
 
-    private static Optional<PhoneNumber> phone(String field, String raw, List<FieldError> errors) {
+    /** The E.164 number; {@code null} when invalid (an error is then recorded). */
+    private static String normalizedPhone(String field, String raw, List<FieldError> errors) {
         Optional<PhoneNumber> parsed = PhoneNumber.parse(raw);
         if (parsed.isEmpty()) {
             errors.add(new FieldError(field, "must be a Brazilian mobile number, e.g. (11) 99999-8888"));
+            return null;
         }
-        return parsed;
+        return parsed.get().e164();
     }
 
     /** The trimmed text; {@code null} when absent, or when invalid (an error is then recorded). */
