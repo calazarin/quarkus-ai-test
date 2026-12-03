@@ -2,16 +2,12 @@
 
 Tracks every deliverable with its status and dependencies. One item = one PR. The rules for working an item are in [AGENTS.md](../AGENTS.md#per-item-workflow). Contracts live in [specs.md](specs.md).
 
-**Status values**: `todo` · `in-progress` · `blocked` (reason required in Notes) · `done`.
-An item may move to `in-progress` only when every item in **Depends on** is `done`. **Blocks** is the inverse of **Depends on**. Keep both columns in sync when editing.
+**What can start now?** Run `./scripts/next-items.sh`. It also shows progress and the items being worked on.
 
-## Summary
+**Status values**: `todo` · `blocked` (reason required in Notes) · `done`. An item is in progress while its pushed `item/<ID>-*` branch is not merged.
+An item may start only when every item in **Depends on** is `done`. **Blocks** is the inverse of **Depends on**. Keep both columns in sync when editing.
 
-| todo | in-progress | blocked | done | total (scheduled) |
-|---|---|---|---|---|
-| 25 | 0 | 0 | 4 | 29 |
-
-Each milestone ends with the system runnable via `docker compose --profile full up`. Update the summary in the same change as any status change.
+Each milestone ends with the system runnable via `docker compose --profile full up`.
 
 ## Dependency graph
 
@@ -76,7 +72,7 @@ graph LR
 | M0.2 | Scaffold message-processor and subscriber-service; api/domain/infra layout, health and Dockerfile.jvm for all three (bff skeleton exists since M0.1) | done | M0.1 | M0.5, M1.1, M2.1, M2.4, M3.1 | [S14](specs.md#s14-build-and-runtime) | Shared `infra/docker/Dockerfile.jvm` recipe, one image per service; health + image packaging in the convention plugin. |
 | M0.3 | Compose `infra` profile: RabbitMQ (management) + MongoDB with health checks | done | — | M0.5, M3.2 | [S14](specs.md#s14-build-and-runtime) | RabbitMQ 4.4.1 + MongoDB 8.3.17, localhost-only ports, overrides in `infra/.env`. |
 | M0.4 | Scaffold Next.js app + Dockerfile | done | — | M0.5, M1.5 | [S13](specs.md#s13-front-end-nextjs) | Next.js 16.5.0, standalone output, Alpine image (non-root, HEALTHCHECK). |
-| M0.5 | Compose `full` profile running all four app containers | todo | M0.2, M0.3, M0.4 | M2.8 | [S14](specs.md#s14-build-and-runtime) | |
+| M0.5 | Compose `full` profile running all four app containers | todo | M0.2, M0.3, M0.4 | M2.8 | [S14](specs.md#s14-build-and-runtime) | Read the app image tag from a variable, so parallel worktrees do not run each other's images. |
 
 ## M1 — Submission — BFF and front end
 
@@ -105,7 +101,7 @@ graph LR
 
 | ID | Item | Status | Depends on | Blocks | Spec | Notes |
 |---|---|---|---|---|---|---|
-| M3.1 | OTel + Micrometer-OTel extensions and OTLP config in all services (LGTM in dev) | todo | M0.2 | M3.2 | [S12](specs.md#s12-observability) | |
+| M3.1 | OTel + Micrometer-OTel extensions and OTLP config in all services (LGTM in dev) | todo | M0.2 | M3.2 | [S12](specs.md#s12-observability) | Touches every service: do not run it in parallel with other items. |
 | M3.2 | Compose observability: OTel Collector, Elasticsearch, Kibana, Prometheus, Tempo, Grafana | todo | M0.3, M3.1 | M3.3, M3.5, M3.6 | [S12](specs.md#s12-observability) | |
 | M3.3 | Next.js OTel instrumentation + traceparent to BFF | todo | M1.5, M3.2 | M3.4 | [S12](specs.md#s12-observability), [S13](specs.md#s13-front-end-nextjs) | |
 | M3.4 | Single trace FE → BFF → AMQP → Processor → Subscriber verified | todo | M2.8, M3.3 | M4.5 | [S12](specs.md#s12-observability) | |
