@@ -60,6 +60,11 @@ class DeliveryLogTest {
         return new PatternFormatter("%s").format(record);
     }
 
+    /** Everything of a log line that can carry content: MDC, message and the whole exception chain. */
+    private static String everything(ExtLogRecord record) {
+        return new PatternFormatter("%X %s%e").format(record);
+    }
+
     private static String delivery(String messageId) {
         return MessageResourceTest.VALID.replace("3f2b8c1e-0000-4000-8000-000000000001", messageId);
     }
@@ -96,9 +101,7 @@ class DeliveryLogTest {
         deliver(delivery(UUID.randomUUID().toString()), 202);
         deliver(delivery(UUID.randomUUID().toString()).replace("\"destination\"", "\"other\""), 400);
 
-        assertThat(records).isNotEmpty().allSatisfy(record -> {
-            assertThat(text(record)).doesNotContainPattern(RAW_PHONE);
-            assertThat(String.valueOf(record.getThrown())).doesNotContainPattern(RAW_PHONE);
-        });
+        assertThat(records).isNotEmpty()
+                .allSatisfy(record -> assertThat(everything(record)).doesNotContainPattern(RAW_PHONE));
     }
 }
