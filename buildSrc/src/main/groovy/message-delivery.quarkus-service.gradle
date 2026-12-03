@@ -27,6 +27,7 @@ dependencies {
     implementation 'io.quarkus:quarkus-container-image-docker'
     testImplementation 'io.quarkus:quarkus-junit'
     testImplementation 'io.rest-assured:rest-assured'
+    testImplementation libs.findLibrary('assertj-core').get()
 }
 
 quarkus {

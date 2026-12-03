@@ -90,7 +90,7 @@ graph LR
 
 | ID | Item | Status | Depends on | Blocks | Spec | Notes |
 |---|---|---|---|---|---|---|
-| M1.1 | BFF domain: Message, PhoneNumber (BR normalization + DDD list), text rules | todo | M0.2 | M1.2 | [S1](specs.md#s1-message-model), [S2](specs.md#s2-phone-numbers), [S3](specs.md#s3-text-rules) | |
+| M1.1 | BFF domain: Message, PhoneNumber (BR normalization + DDD list), text rules | done | M0.2 | M1.2 | [S1](specs.md#s1-message-model), [S2](specs.md#s2-phone-numbers), [S3](specs.md#s3-text-rules) | |
 | M1.2 | BFF `POST /api/messages` with 400 field errors and single exception mapper | todo | M1.1 | M1.3, M1.4, M1.5 | [S4](specs.md#s4-bff-api) | |
 | M1.3 | BFF publish with confirms (202 after confirm, 503 on failure), Dev Services topology | todo | M1.2 | M2.4, M2.8 | [S4](specs.md#s4-bff-api), [S5](specs.md#s5-broker-message-amqp) | |
 | M1.4 | BFF logging: phone masking + messageId MDC | todo | M1.2 | M4.3 | [S11](specs.md#s11-logging-and-pii) | |
