@@ -1,6 +1,7 @@
 package br.com.lazarin.bff.domain;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
@@ -76,6 +77,19 @@ class PhoneNumberTest {
                 .filter(ddd -> PhoneNumber.parse(ddd + "999998888").isPresent())
                 .count();
         assertThat(accepted).isEqualTo(67);
+    }
+
+    @Test
+    void toleratesSurroundingWhitespace() {
+        assertThat(PhoneNumber.parse(" (11) 99999-8888\n")).contains(new PhoneNumber("+5511999998888"));
+        assertThat(PhoneNumber.parse("11\t999998888")).contains(new PhoneNumber("+5511999998888"));
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {"abc", "11999998888", "+5511399998888"})
+    void constructorRejectsNonNormalizedValues(String value) {
+        assertThatThrownBy(() -> new PhoneNumber(value)).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

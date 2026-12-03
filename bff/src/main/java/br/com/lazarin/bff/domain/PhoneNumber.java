@@ -19,7 +19,15 @@ import java.util.stream.Stream;
  */
 public record PhoneNumber(String e164) {
 
-    private static final Pattern SEPARATORS = Pattern.compile("[ ()\\-.]");
+    /** @throws IllegalArgumentException if {@code e164} is not a normalized mobile number; use {@link #parse} for input */
+    public PhoneNumber {
+        if (e164 == null || !E164.matcher(e164).matches()) {
+            throw new IllegalArgumentException("not a normalized Brazilian mobile number");
+        }
+    }
+
+    private static final Pattern SEPARATORS = Pattern.compile("[\\s()\\-.]");
+    private static final Pattern E164 = Pattern.compile("\\+55[1-9][1-9]9\\d{8}");
     private static final Pattern NATIONAL_MOBILE = Pattern.compile("[1-9][1-9]9\\d{8}");
     private static final int NATIONAL_WITH_COUNTRY_CODE_LENGTH = 13;
     private static final int MASK_KEEP_START = 6;

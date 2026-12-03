@@ -2,6 +2,7 @@ package br.com.lazarin.bff.domain;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -11,8 +12,10 @@ import java.util.UUID;
  * A Message after Submission (spec S1): both numbers normalized, texts
  * trimmed, identity and submission time assigned.
  *
- * <p>Invariant: every instance satisfies spec S2 and S3, and
- * {@code translatedText} is {@code null} (never blank) when absent.
+ * <p>Every instance created by {@link #submit} satisfies spec S2 and S3, and
+ * its {@code translatedText} is {@code null} (never blank) when absent. The
+ * constructor does not re-check: later hops rebuild Messages that were
+ * already validated here.
  *
  * @param messageId      the Message ID, a UUID v4 that never changes
  * @param source         normalized Source number, E.164
@@ -71,7 +74,8 @@ public record Message(
                 dst,
                 original,
                 translated,
-                clock.instant()));
+                // MongoDB stores milliseconds; truncating here keeps every hop's value identical.
+                clock.instant().truncatedTo(ChronoUnit.MILLIS)));
     }
 
     /** The E.164 number; {@code null} when invalid (an error is then recorded). */

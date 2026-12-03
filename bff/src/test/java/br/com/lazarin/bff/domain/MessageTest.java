@@ -14,7 +14,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 class MessageTest {
 
-    private static final Instant NOW = Instant.parse("2026-01-02T03:04:05Z");
+    private static final Instant NOW = Instant.parse("2026-01-02T03:04:05.123Z");
     private static final Clock CLOCK = Clock.fixed(NOW, ZoneOffset.UTC);
 
     private static Submission submit(String source, String destination, String original, String translated) {
@@ -40,6 +40,13 @@ class MessageTest {
         assertThat(m.destination()).isEqualTo("+5521988887777");
         assertThat(m.originalText()).isEqualTo("Olá");
         assertThat(m.translatedText()).isEqualTo("Hello");
+        assertThat(m.submittedAt()).isEqualTo(NOW);
+    }
+
+    @Test
+    void submittedAtIsTruncatedToMilliseconds() {
+        Clock micros = Clock.fixed(Instant.parse("2026-01-02T03:04:05.123456Z"), ZoneOffset.UTC);
+        Message m = accepted(Message.submit(micros, "11999998888", "11999998888", "a", null));
         assertThat(m.submittedAt()).isEqualTo(NOW);
     }
 
