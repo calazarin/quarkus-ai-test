@@ -9,6 +9,18 @@ An item may start only when every item in **Depends on** is `done`. **Blocks** i
 
 Each milestone ends with the system runnable via `docker compose --profile full up`.
 
+## Areas
+
+Items that change the same area should not run in parallel. An item not listed here changes every area, so it runs alone. `./scripts/next-items.sh` reads this table.
+
+| Area | Items |
+|---|---|
+| `bff/` | M1.1, M1.2, M1.3, M1.4 |
+| `message-processor/` | M2.4, M2.5, M2.6, M2.7, L.1, L.2, L.3 |
+| `subscriber-service/` | M2.1, M2.2, M2.3 |
+| `frontend/` | M1.5, M3.3, M4.4 |
+| `infra/` | M0.5, M3.2, M3.5, M3.6, M4.1, M4.2, M4.3, L.6 |
+
 ## Dependency graph
 
 ```mermaid
