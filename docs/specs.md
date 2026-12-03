@@ -25,7 +25,7 @@ The same field names (camelCase) are used on every hop: the HTTP API, the AMQP b
 - Landlines, non-Brazilian numbers and unknown DDDs are rejected.
 - Source may equal Destination.
 - The BFF validates and normalizes; it is the only place that does. Downstream services trust the E.164 form.
-- Masking for logs: keep `+55`, the DDD and the first digit, mask 4, keep the last 4. `+5511999998888` → `+55119****8888`. The Subscriber, which does not validate phones, masks entirely any value that is not 14 characters starting with `+55`.
+- Masking for logs: keep `+55`, the DDD and the first digit, mask 4, keep the last 4. `+5511999998888` → `+55119****8888`. Every service's masking function masks entirely any value that is not 14 characters starting with `+55`, such as rejected or unvalidated input.
 
 **Tests**: table-driven over valid loose formats, each invalid DDD class, landline, wrong length, letters, empty.
 
