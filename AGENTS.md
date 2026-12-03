@@ -167,7 +167,8 @@ Several agent sessions can work at the same time: one session = one worktree = o
 - **Images**: add `-Dquarkus.container-image.tag=<worktree>` when building service images, and use the same tag for the front end image.
 - **Dev mode**: set `QUARKUS_HTTP_PORT` to a free port (`PORT` for the front end).
 - **Clean up only what you started**: no `pkill -f quarkusDev`, no bulk removal of containers or images.
-- **Before the PR**: rebase on `origin/main` and rerun the tests. On a roadmap conflict, keep the other items' rows as they are on `main`.
+- **After another item merges**: `./scripts/sync.sh` fetches, rebases the current branch on `origin/main` (refuses with uncommitted changes, never pushes) and lists the items ready to start.
+- **Before the PR**: rebase on `origin/main` (`./scripts/sync.sh`) and rerun the tests. On a roadmap conflict, keep the other items' rows as they are on `main`.
 
 ## Definition of done
 
