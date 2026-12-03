@@ -33,6 +33,8 @@ The same field names (camelCase) are used on every hop: the HTTP API, the AMQP b
 
 - `originalText`: required. After trim, 1–1000 characters (Unicode code points).
 - `translatedText`: optional. `null`, a missing field, or blank after trim all mean absent. When present, 1–1000 characters after trim.
+- Trim removes leading and trailing whitespace, including non-breaking spaces (U+00A0, U+2007, U+202F). Text made only of these is blank.
+- A text containing an unpaired UTF-16 surrogate is invalid.
 - Equal original and translated texts are allowed.
 
 ## S4. BFF API
@@ -52,7 +54,8 @@ Responses:
 | `400 Bad Request` | Validation failed | `{ "errors": [ { "field": "source", "message": "…" } ] }`, one entry per invalid field |
 | `503 Service Unavailable` | Broker unreachable, publish nacked, or confirm timeout (default 5 s) | `{ "error": "broker_unavailable" }` |
 
-- Unknown JSON fields are ignored. Malformed JSON gives `400` with `field: "body"`.
+- Unknown JSON fields are ignored. Malformed JSON, a missing body, a body that is not a JSON object, or a field holding an object or array gives `400` with a single `field: "body"` entry. Numbers and booleans are read as text and then validated.
+- Other HTTP failures (e.g. `405`, `415`) keep the framework's response.
 - Exception-to-response mapping happens in one exception mapper per service.
 - Config: `bff.publish.confirm-timeout=5s`.
 

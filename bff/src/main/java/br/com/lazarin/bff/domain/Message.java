@@ -90,11 +90,16 @@ public record Message(
 
     /** The trimmed text; {@code null} when absent, or when invalid (an error is then recorded). */
     private static String text(String field, String raw, boolean required, List<FieldError> errors) {
-        String trimmed = raw == null ? "" : raw.strip();
+        String trimmed = raw == null ? "" : trim(raw);
         if (trimmed.isEmpty()) {
             if (required) {
                 errors.add(new FieldError(field, "is required"));
             }
+            return null;
+        }
+        // Only an unpaired surrogate shows up as a code point of this type; it has no UTF-8 form.
+        if (trimmed.codePoints().anyMatch(c -> Character.getType(c) == Character.SURROGATE)) {
+            errors.add(new FieldError(field, "contains invalid characters"));
             return null;
         }
         if (trimmed.codePointCount(0, trimmed.length()) > MAX_TEXT_LENGTH) {
@@ -102,5 +107,23 @@ public record Message(
             return null;
         }
         return trimmed;
+    }
+
+    /** Removes leading and trailing whitespace, including the non-breaking spaces {@code strip()} keeps. */
+    private static String trim(String raw) {
+        int start = 0;
+        int end = raw.length();
+        // Every space is a single UTF-16 unit, so scanning by char cannot split a surrogate pair.
+        while (start < end && isSpace(raw.charAt(start))) {
+            start++;
+        }
+        while (end > start && isSpace(raw.charAt(end - 1))) {
+            end--;
+        }
+        return raw.substring(start, end);
+    }
+
+    private static boolean isSpace(char c) {
+        return Character.isWhitespace(c) || Character.isSpaceChar(c);
     }
 }
