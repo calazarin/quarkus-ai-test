@@ -3,6 +3,20 @@
 # never reuse this setup in production. Ports are bound to localhost only.
 # Overrides: copy infra/.env.example to infra/.env. Needs Docker Engine 25+
 # (healthcheck start_interval).
+#
+# Profile `infra` starts RabbitMQ and MongoDB only; profile `full` adds the four
+# application containers. The application images are not built by compose:
+# build them first (commands in AGENTS.md), tagged APP_IMAGE_TAG.
+
+# Healthcheck shared by the three Quarkus services: SmallRye Health readiness
+# on the service's own port (the runtime image ships curl, not wget).
+x-quarkus-healthcheck: &quarkus-healthcheck
+  interval: 30s
+  timeout: 5s
+  retries: 3
+  start_period: 40s
+  start_interval: 2s
+
 name: message-delivery
 
 services:
@@ -50,6 +64,54 @@ services:
       retries: 3
       start_period: 30s
       start_interval: 2s
+
+  subscriber-service:
+    image: message-delivery/subscriber-service:${APP_IMAGE_TAG:-0.1.0-SNAPSHOT}
+    profiles: [full]
+    # No published port: reachable only by message-processor on the compose
+    # network, so it can be scaled.
+    healthcheck:
+      <<: *quarkus-healthcheck
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8082/q/health/ready"]
+
+  message-processor:
+    image: message-delivery/message-processor:${APP_IMAGE_TAG:-0.1.0-SNAPSHOT}
+    profiles: [full]
+    # No published port: competing consumers on the queue, so it can be scaled.
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      mongodb:
+        condition: service_healthy
+      subscriber-service:
+        condition: service_healthy
+    healthcheck:
+      <<: *quarkus-healthcheck
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8081/q/health/ready"]
+
+  bff:
+    image: message-delivery/bff:${APP_IMAGE_TAG:-0.1.0-SNAPSHOT}
+    profiles: [full]
+    ports:
+      - "127.0.0.1:${BFF_PORT:-8080}:8080"
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      <<: *quarkus-healthcheck
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/q/health/ready"]
+
+  frontend:
+    image: message-delivery/frontend:${APP_IMAGE_TAG:-0.1.0-SNAPSHOT}
+    profiles: [full]
+    environment:
+      BFF_URL: http://bff:8080
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-3000}:3000"
+    depends_on:
+      bff:
+        condition: service_healthy
+    # Health check: HEALTHCHECK in frontend/Dockerfile.
 
 volumes:
   rabbitmq-data:

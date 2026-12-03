@@ -84,7 +84,7 @@ graph LR
 | M0.2 | Scaffold message-processor and subscriber-service; api/domain/infra layout, health and Dockerfile.jvm for all three (bff skeleton exists since M0.1) | done | M0.1 | M0.5, M1.1, M2.1, M2.4, M3.1 | [S14](specs.md#s14-build-and-runtime) | Shared `infra/docker/Dockerfile.jvm` recipe, one image per service; health + image packaging in the convention plugin. |
 | M0.3 | Compose `infra` profile: RabbitMQ (management) + MongoDB with health checks | done | — | M0.5, M3.2 | [S14](specs.md#s14-build-and-runtime) | RabbitMQ 4.4.1 + MongoDB 8.3.17, localhost-only ports, overrides in `infra/.env`. |
 | M0.4 | Scaffold Next.js app + Dockerfile | done | — | M0.5, M1.5 | [S13](specs.md#s13-front-end-nextjs) | Next.js 16.5.0, standalone output, Alpine image (non-root, HEALTHCHECK). |
-| M0.5 | Compose `full` profile running all four app containers | todo | M0.2, M0.3, M0.4 | M2.8 | [S14](specs.md#s14-build-and-runtime) | Read the app image tag from a variable, so parallel worktrees do not run each other's images. |
+| M0.5 | Compose `full` profile running all four app containers | done | M0.2, M0.3, M0.4 | M2.8 | [S14](specs.md#s14-build-and-runtime) | Read the app image tag from a variable, so parallel worktrees do not run each other's images. `APP_IMAGE_TAG` (default `0.1.0-SNAPSHOT`); compose uses prebuilt images, it does not build. Service wiring (RabbitMQ/Mongo env) comes with the items that add the extensions. |
 
 ## M1 — Submission — BFF and front end
 
