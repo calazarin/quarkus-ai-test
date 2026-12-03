@@ -15,13 +15,13 @@ import org.junit.jupiter.params.provider.ValueSource;
 @QuarkusTest
 class MessageResourceTest {
 
-    private static final String VALID = """
+    static final String VALID = """
             {"messageId":"3f2b8c1e-0000-4000-8000-000000000001",
              "source":"+5511999998888","destination":"+5521988887777",
              "originalText":"Olá","translatedText":"Hello",
              "submittedAt":"2026-12-01T12:00:00Z"}""";
 
-    private static RequestSpecification json(String body) {
+    static RequestSpecification json(String body) {
         return given().contentType(ContentType.JSON).body(body);
     }
 

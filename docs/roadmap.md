@@ -93,7 +93,7 @@ graph LR
 | M1.1 | BFF domain: Message, PhoneNumber (BR normalization + DDD list), text rules | done | M0.2 | M1.2 | [S1](specs.md#s1-message-model), [S2](specs.md#s2-phone-numbers), [S3](specs.md#s3-text-rules) | |
 | M1.2 | BFF `POST /api/messages` with 400 field errors and single exception mapper | todo | M1.1 | M1.3, M1.4, M1.5 | [S4](specs.md#s4-bff-api) | |
 | M1.3 | BFF publish with confirms (202 after confirm, 503 on failure), Dev Services topology | todo | M1.2 | M2.4, M2.8 | [S4](specs.md#s4-bff-api), [S5](specs.md#s5-broker-message-amqp) | |
-| M1.4 | BFF logging: phone masking + messageId MDC | todo | M1.2 | M4.3 | [S11](specs.md#s11-logging-and-pii) | |
+| M1.4 | BFF logging: phone masking + messageId MDC | todo | M1.2 | M4.3 | [S11](specs.md#s11-logging-and-pii) | `PhoneNumber.mask` does not yet follow S2 for values not in normalized form: it shows all but one digit of an 11-character raw value. Fix it to mask them entirely, as the Subscriber's `PhoneMask` does. |
 | M1.5 | Next.js form + Server Action + error/503/success UX | todo | M0.4, M1.2 | M2.8, M3.3 | [S13](specs.md#s13-front-end-nextjs) | |
 
 ## M2 — Delivery — Processor and Subscriber
@@ -101,19 +101,19 @@ graph LR
 | ID | Item | Status | Depends on | Blocks | Spec | Notes |
 |---|---|---|---|---|---|---|
 | M2.1 | Subscriber `POST /api/messages` (202/400) | done | M0.2 | M2.2, M2.3, M2.6 | [S8](specs.md#s8-subscriber-endpoint) | Logs a plain "Delivery received" line with `messageId` in the MDC; the CloudEvent log is M2.2, failure injection M2.3. |
-| M2.2 | Subscriber CloudEventLogger (structured, masked) | todo | M2.1 | M2.8, M4.3 | [S9](specs.md#s9-cloudevent-built-in-subscriber-only), [S11](specs.md#s11-logging-and-pii) | |
-| M2.3 | Subscriber failure injection (`fail-mode`, `fail-rate`) | todo | M2.1 | M4.2 | [S10](specs.md#s10-failure-injection-subscriber) | |
+| M2.2 | Subscriber CloudEventLogger (structured, masked) | done | M2.1 | M2.8, M4.3 | [S9](specs.md#s9-cloudevent-built-in-subscriber-only), [S11](specs.md#s11-logging-and-pii) | JSON console logs in `prod` for the Subscriber; OTel log export comes with M3.1. CloudEvents SDK 3.0.0, the `cloudevents-api` version the Quarkus BOM pins. |
+| M2.3 | Subscriber failure injection (`fail-mode`, `fail-rate`) | todo | M2.1 | M4.2 | [S10](specs.md#s10-failure-injection-subscriber) | The `messageId` MDC is set inside `MessageResource.receive`. A failure-injection filter runs before it, so the MDC scope must cover the whole request for injected-failure WARN lines to carry `messageId` (S10, S11). |
 | M2.4 | Processor consumer, queue + DLX/DLQ topology, malformed → reject | todo | M0.2, M1.3 | M2.5, M2.7 | [S5](specs.md#s5-broker-message-amqp), [S6](specs.md#s6-message-processor) | |
 | M2.5 | Processor Mongo upsert, status model, index | todo | M2.4 | M2.6, L.1 | [S6](specs.md#s6-message-processor), [S7](specs.md#s7-mongodb-document) | |
 | M2.6 | Processor Delivery: SubscriberClient, retry/abort, ack/reject, status updates | todo | M2.5, M2.1 | M2.8, L.2, L.3 | [S6](specs.md#s6-message-processor) | |
-| M2.7 | Processor logging: masking + messageId MDC + Attempt outcomes | todo | M2.4 | M4.3 | [S11](specs.md#s11-logging-and-pii) | |
+| M2.7 | Processor logging: masking + messageId MDC + Attempt outcomes | todo | M2.4 | M4.3 | [S11](specs.md#s11-logging-and-pii) | One masking function in the Processor, following S2 also for values not in normalized form; see the Subscriber's `PhoneMask`. |
 | M2.8 | Pipeline runs end to end in compose `full` (milestone gate) | todo | M0.5, M1.3, M1.5, M2.2, M2.6 | M3.4, M3.5, M3.6, M4.1, M4.4 | [S14](specs.md#s14-build-and-runtime) | |
 
 ## M3 — Observability
 
 | ID | Item | Status | Depends on | Blocks | Spec | Notes |
 |---|---|---|---|---|---|---|
-| M3.1 | OTel + Micrometer-OTel extensions and OTLP config in all services (LGTM in dev) | todo | M0.2 | M3.2 | [S12](specs.md#s12-observability) | Touches every service: do not run it in parallel with other items. |
+| M3.1 | OTel + Micrometer-OTel extensions and OTLP config in all services (LGTM in dev) | todo | M0.2 | M3.2 | [S12](specs.md#s12-observability) | Touches every service: do not run it in parallel with other items. JSON console logs in `prod` (S11) are set up only in the Subscriber: move `quarkus-logging-json` into the convention plugin and add the `%dev`/`%test` overrides to the other services. |
 | M3.2 | Compose observability: OTel Collector, Elasticsearch, Kibana, Prometheus, Tempo, Grafana | todo | M0.3, M3.1 | M3.3, M3.5, M3.6 | [S12](specs.md#s12-observability) | |
 | M3.3 | Next.js OTel instrumentation + traceparent to BFF | todo | M1.5, M3.2 | M3.4 | [S12](specs.md#s12-observability), [S13](specs.md#s13-front-end-nextjs) | |
 | M3.4 | Single trace FE → BFF → AMQP → Processor → Subscriber verified | todo | M2.8, M3.3 | M4.5 | [S12](specs.md#s12-observability) | |

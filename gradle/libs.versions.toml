@@ -2,8 +2,12 @@
 [versions]
 quarkus = "3.40.2"
 assertj = "3.27.3"
+# Must match the cloudevents-api version pinned by the enforced Quarkus BOM.
+cloudevents = "3.0.0"
 
 [libraries]
+cloudevents-core = { module = "io.cloudevents:cloudevents-core", version.ref = "cloudevents" }
+cloudevents-json-jackson = { module = "io.cloudevents:cloudevents-json-jackson", version.ref = "cloudevents" }
 quarkus-bom = { module = "io.quarkus.platform:quarkus-bom", version.ref = "quarkus" }
 assertj-core = { module = "org.assertj:assertj-core", version.ref = "assertj" }
 quarkus-gradle-plugin = { module = "io.quarkus:io.quarkus.gradle.plugin", version.ref = "quarkus" }

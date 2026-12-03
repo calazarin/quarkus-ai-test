@@ -151,6 +151,7 @@ Work is tracked in [docs/roadmap.md](docs/roadmap.md). One roadmap item = one br
 6. **Review**: run the `/code-review` skill on the branch. Fix every confirmed finding, or justify it in the PR.
 7. **Verify the definition of done** (below) with real command output.
 8. **Close the item**: set it to `done` in `docs/roadmap.md` and update any spec/glossary/ADR touched. All of this goes in the same PR.
+   - **Carry follow-ups forward**: anything a later item must know or do (an open red flag, a deferred fix, a trap you found) goes in the **Notes** column of that item's row in `docs/roadmap.md`, in this PR. If no existing item covers it, add a new row. The PR description may repeat it but must never be its only home. Red flags that need no future work stay in the PR only.
 9. **Open the PR** with `gh pr create`:
    - Title: `<ID>: <item title>`.
    - Body: summary, linked spec sections, a "Design it twice" note, remaining red flags with justification, and test evidence.
