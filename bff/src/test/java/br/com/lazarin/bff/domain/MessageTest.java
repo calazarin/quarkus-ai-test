@@ -78,6 +78,29 @@ class MessageTest {
                 .containsExactly(new FieldError("originalText", "is required"));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {" ", " ", " ", "  \t  "})
+    void unicodeSpacesAloneAreBlank(String blank) {
+        assertThat(rejected(submit("11999998888", "11999998888", blank, null)))
+                .containsExactly(new FieldError("originalText", "is required"));
+        assertThat(accepted(submit("11999998888", "11999998888", "a", blank)).translatedText()).isNull();
+    }
+
+    @Test
+    void unicodeSpacesAreTrimmedOnlyAtTheEdges() {
+        Message m = accepted(submit("11999998888", "11999998888", " a b ", null));
+        assertThat(m.originalText()).isEqualTo("a b");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"\ud800", "a\udc00b", "ok\ud83d", "\ude00\ud83d"})
+    void unpairedSurrogatesAreRejected(String broken) {
+        assertThat(rejected(submit("11999998888", "11999998888", broken, broken)))
+                .containsExactly(
+                        new FieldError("originalText", "contains invalid characters"),
+                        new FieldError("translatedText", "contains invalid characters"));
+    }
+
     @Test
     void textLengthIsCountedInCodePointsAfterTrim() {
         String max = "😀".repeat(1000); // 2000 UTF-16 units, 1000 code points

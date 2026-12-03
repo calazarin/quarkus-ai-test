@@ -33,6 +33,8 @@ The same field names (camelCase) are used on every hop: the HTTP API, the AMQP b
 
 - `originalText`: required. After trim, 1–1000 characters (Unicode code points).
 - `translatedText`: optional. `null`, a missing field, or blank after trim all mean absent. When present, 1–1000 characters after trim.
+- Trim removes leading and trailing whitespace, including non-breaking spaces (U+00A0, U+2007, U+202F). Text made only of these is blank.
+- A text containing an unpaired UTF-16 surrogate is invalid.
 - Equal original and translated texts are allowed.
 
 ## S4. BFF API
