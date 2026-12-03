@@ -1,0 +1,56 @@
+# Local runtime for the Message Delivery system: docs/specs.md S14, commands in
+# AGENTS.md. Local-only security (default credentials, MongoDB without auth):
+# never reuse this setup in production. Ports are bound to localhost only.
+# Overrides: copy infra/.env.example to infra/.env. Needs Docker Engine 25+
+# (healthcheck start_interval).
+name: message-delivery
+
+services:
+  rabbitmq:
+    image: rabbitmq:4.4.1-management
+    profiles: [infra, full]
+    # RabbitMQ stores its data under the node name rabbit@<hostname>; a fixed
+    # hostname keeps queues (and messages.dlq) across container recreation.
+    hostname: rabbitmq
+    environment:
+      # Same variable names the Quarkus RabbitMQ connector reads
+      # (rabbitmq-username / rabbitmq-password). The built-in guest user only
+      # accepts connections from localhost, so other containers need a real user.
+      # Applied only when the volume is first created: after changing them,
+      # recreate the volume (docker compose ... down -v).
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USERNAME:-message-delivery}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-message-delivery}
+    ports:
+      - "127.0.0.1:${RABBITMQ_AMQP_PORT:-5672}:5672"
+      - "127.0.0.1:${RABBITMQ_UI_PORT:-15672}:15672"   # management UI (inspect messages.dlq here)
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      # Healthy only once the AMQP listener accepts connections. Each probe
+      # starts an Erlang VM: probe fast while starting, rarely after.
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+      start_interval: 2s
+
+  mongodb:
+    image: mongo:8.3.17
+    profiles: [infra, full]
+    ports:
+      - "127.0.0.1:${MONGODB_PORT:-27017}:27017"
+    volumes:
+      - mongodb-data:/data/db
+    healthcheck:
+      # mongosh exits non-zero when it cannot reach the server.
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+      start_interval: 2s
+
+volumes:
+  rabbitmq-data:
+  mongodb-data:
