@@ -32,6 +32,7 @@ subscriber-service/   Quarkus — receive Delivery, log CloudEvent, failure inje
 frontend/             Next.js 16 — form + Server Action calling the BFF (read frontend/AGENTS.md first)
 infra/                docker-compose, OTel Collector, Grafana, Prometheus, Tempo, Kibana
 docs/                 PRD, design, specs, roadmap, ADRs
+scripts/              developer scripts (next-items.sh: what to work on next)
 ```
 
 Package layout per Quarkus service: `br.com.lazarin.<service>.{api,domain,infra}`; `api` exists only in services that expose HTTP endpoints of their own. `domain` never imports broker, DB or HTTP types. Each service's root `package-info.java` describes its role and layout.
@@ -39,6 +40,7 @@ Package layout per Quarkus service: `br.com.lazarin.<service>.{api,domain,infra}
 ## Commands
 
 ```bash
+./scripts/next-items.sh                            # roadmap items ready to start, with the command for each
 ./gradlew build                                   # compile + test all services
 ./gradlew :bff:quarkusDev                          # dev mode (Dev Services start RabbitMQ/Mongo/LGTM)
 ./gradlew :message-processor:quarkusDev
@@ -141,19 +143,31 @@ Run this checklist during `/simplify` and `/code-review`, and list any remaining
 
 Work is tracked in [docs/roadmap.md](docs/roadmap.md). One roadmap item = one branch = one PR. Steps:
 
-1. **Pick** the next item. Every item in its **Depends on** column must be `done`; otherwise do not start it. If it's blocked by something external, set `blocked` and write the reason in Notes.
-2. **Start**: create the branch `item/<ID>-<slug>` (e.g. `item/M1.2-bff-endpoint`) from `main`. Set the item to `in-progress` and update the Summary counts.
+1. **Pick** the item you were given, or the next one listed by `./scripts/next-items.sh`. Every item in its **Depends on** column must be `done`; otherwise do not start it. If it's blocked by something external, set `blocked` and write the reason in Notes.
+2. **Start**: create the branch `item/<ID>-<slug>` (e.g. `item/M1.2-bff-endpoint`) from an up-to-date `origin/main` and push it right away (`git push -u origin HEAD`). The pushed branch is what marks the item as in progress.
 3. **Design**: read the linked spec section(s). Write interface comments first, and do "design it twice" for non-trivial interfaces.
 4. **Implement + test**: write the unit and service integration tests required by the spec section (see "What 'tests' means"), using TDD where practical.
 5. **Simplify**: run the `/simplify` skill on the changes and apply its fixes. Re-check the red-flag checklist.
 6. **Review**: run the `/code-review` skill on the branch. Fix every confirmed finding, or justify it in the PR.
 7. **Verify the definition of done** (below) with real command output.
-8. **Close the item**: set it to `done` in `docs/roadmap.md`, update the Summary counts, and update any spec/glossary/ADR touched. All of this goes in the same PR.
+8. **Close the item**: set it to `done` in `docs/roadmap.md` and update any spec/glossary/ADR touched. All of this goes in the same PR.
 9. **Open the PR** with `gh pr create`:
    - Title: `<ID>: <item title>`.
    - Body: summary, linked spec sections, a "Design it twice" note, remaining red flags with justification, and test evidence.
 
 Never mark an item `done` on a branch whose tests fail.
+
+## Parallel sessions
+
+Several agent sessions can work at the same time: one session = one worktree = one roadmap item. `./scripts/next-items.sh` prints the command that starts each one.
+
+- **Check before starting**: if `./scripts/next-items.sh` does not list your item as ready, stop and tell the user.
+- **Never push to `main`**. Changes reach it only through PRs the user merges. Do not edit another worktree.
+- **Docker Compose**: in this worktree, copy `infra/.env.example` to `infra/.env` and set a unique `COMPOSE_PROJECT_NAME` (e.g. `message-delivery-m1-1`) and free host ports.
+- **Images**: add `-Dquarkus.container-image.tag=<worktree>` when building service images, and use the same tag for the front end image.
+- **Dev mode**: set `QUARKUS_HTTP_PORT` to a free port (`PORT` for the front end).
+- **Clean up only what you started**: no `pkill -f quarkusDev`, no bulk removal of containers or images.
+- **Before the PR**: rebase on `origin/main` and rerun the tests. On a roadmap conflict, keep the other items' rows as they are on `main`.
 
 ## Definition of done
 
@@ -164,5 +178,5 @@ Never mark an item `done` on a branch whose tests fail.
 - [ ] No raw phone number in logs; `messageId` present in log lines for Message handling.
 - [ ] `/simplify` and `/code-review` run; findings fixed or justified.
 - [ ] Red-flag checklist reviewed; no unjustified flags.
-- [ ] `docs/roadmap.md` status and Summary updated; glossary/ADR updated if needed.
+- [ ] `docs/roadmap.md` status updated; glossary/ADR updated if needed.
 - [ ] PR opened.
