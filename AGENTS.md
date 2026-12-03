@@ -46,7 +46,8 @@ Package layout per Quarkus service: `br.com.lazarin.<service>.{api,domain,infra}
 ./gradlew :<service>:test                          # tests for one service
 ./gradlew build -Dquarkus.container-image.build=true   # build + JVM images message-delivery/<service>
 (cd frontend && npm install && npm run dev)        # front end dev
-docker compose -f infra/docker-compose.yml --profile infra up -d   # infra only
+docker compose -f infra/docker-compose.yml --profile infra up -d --wait   # RabbitMQ + MongoDB, healthy
+# Port taken or other credentials? cp infra/.env.example infra/.env and edit
 docker compose -f infra/docker-compose.yml --profile full up --build  # whole system
 ```
 
