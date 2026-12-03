@@ -100,7 +100,7 @@ graph LR
 
 | ID | Item | Status | Depends on | Blocks | Spec | Notes |
 |---|---|---|---|---|---|---|
-| M2.1 | Subscriber `POST /api/messages` (202/400) | todo | M0.2 | M2.2, M2.3, M2.6 | [S8](specs.md#s8-subscriber-endpoint) | |
+| M2.1 | Subscriber `POST /api/messages` (202/400) | done | M0.2 | M2.2, M2.3, M2.6 | [S8](specs.md#s8-subscriber-endpoint) | Logs a plain "Delivery received" line with `messageId` in the MDC; the CloudEvent log is M2.2, failure injection M2.3. |
 | M2.2 | Subscriber CloudEventLogger (structured, masked) | todo | M2.1 | M2.8, M4.3 | [S9](specs.md#s9-cloudevent-built-in-subscriber-only), [S11](specs.md#s11-logging-and-pii) | |
 | M2.3 | Subscriber failure injection (`fail-mode`, `fail-rate`) | todo | M2.1 | M4.2 | [S10](specs.md#s10-failure-injection-subscriber) | |
 | M2.4 | Processor consumer, queue + DLX/DLQ topology, malformed → reject | todo | M0.2, M1.3 | M2.5, M2.7 | [S5](specs.md#s5-broker-message-amqp), [S6](specs.md#s6-message-processor) | |
