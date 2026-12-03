@@ -103,6 +103,24 @@ class MessageResourceTest {
                 .body("errors[0].message", notNullValue());
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {" garbage{{", "{}", "]"})
+    void rejectsContentAfterTheObject(String trailing) {
+        post(VALID + trailing)
+                .statusCode(400)
+                .body("errors.field", contains("body"));
+    }
+
+    @Test
+    void rejectsUndecodableBytes() {
+        // Looks like UTF-32 to Jackson, then holds an impossible code point.
+        byte[] bytes = {0, 0, 0, '{', -1, -1, -1, -1};
+        given().contentType(ContentType.JSON).body(bytes)
+                .when().post("/api/messages")
+                .then().statusCode(400)
+                .body("errors.field", contains("body"));
+    }
+
     @Test
     void keepsFrameworkStatusForOtherContentTypes() {
         given().contentType(ContentType.TEXT).body(VALID)

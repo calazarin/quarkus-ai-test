@@ -7,6 +7,7 @@ import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.ext.Provider;
 import jakarta.ws.rs.ext.ReaderInterceptor;
 import jakarta.ws.rs.ext.ReaderInterceptorContext;
+import java.io.CharConversionException;
 import java.io.IOException;
 import java.util.List;
 
@@ -27,7 +28,7 @@ public class UnreadableBodyInterceptor implements ReaderInterceptor {
         Object body;
         try {
             body = context.proceed();
-        } catch (MismatchedInputException wrongShape) {
+        } catch (MismatchedInputException | CharConversionException wrongShapeOrEncoding) {
             throw unreadableBody();
         } catch (WebApplicationException failure) {
             // Quarkus REST wraps JSON syntax errors this way.
