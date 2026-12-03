@@ -1,0 +1,17 @@
+# JVM image shared by every Quarkus service (fast-jar layout).
+# The build context is the service's project directory, so build/quarkus-app
+# refers to that service's own build output.
+FROM registry.access.redhat.com/ubi10/openjdk-25-runtime:1.24
+
+ENV LANGUAGE='en_US:en'
+
+COPY --chown=185 build/quarkus-app/lib/ /deployments/lib/
+COPY --chown=185 build/quarkus-app/*.jar /deployments/
+COPY --chown=185 build/quarkus-app/app/ /deployments/app/
+COPY --chown=185 build/quarkus-app/quarkus/ /deployments/quarkus/
+
+USER 185
+ENV JAVA_OPTS_APPEND="-Djava.util.logging.manager=org.jboss.logmanager.LogManager"
+ENV JAVA_APP_JAR="/deployments/quarkus-run.jar"
+
+ENTRYPOINT [ "/opt/jboss/container/java/run/run-java.sh" ]
