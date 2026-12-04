@@ -88,6 +88,7 @@ services:
     image: message-delivery/message-processor:${APP_IMAGE_TAG:-0.1.0-SNAPSHOT}
     profiles: [full]
     # No published port: competing consumers on the queue, so it can be scaled.
+    environment: *rabbitmq-client
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -107,6 +108,9 @@ services:
       - "127.0.0.1:${BFF_PORT:-8080}:8080"
     depends_on:
       rabbitmq:
+        condition: service_healthy
+      # Declares the queue. What is published before it exists is confirmed and dropped.
+      message-processor:
         condition: service_healthy
     healthcheck:
       <<: *quarkus-healthcheck
