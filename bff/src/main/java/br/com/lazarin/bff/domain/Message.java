@@ -35,6 +35,12 @@ public record Message(
     /** Maximum length of either text, in Unicode code points. */
     public static final int MAX_TEXT_LENGTH = 1000;
 
+    /** Only the Message ID: the default record form would print raw phones and texts. */
+    @Override
+    public String toString() {
+        return "Message[messageId=" + messageId + "]";
+    }
+
     /**
      * The outcome of {@link #submit}: a valid Message, or every rule the
      * input violates (one entry per invalid field, in field order).

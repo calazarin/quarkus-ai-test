@@ -94,17 +94,21 @@ class PhoneNumberTest {
 
     @Test
     void masksKeepingDddFirstDigitAndLastFour() {
-        assertThat(new PhoneNumber("+5511999998888").masked()).isEqualTo("+55119****8888");
+        assertThat(PhoneNumber.mask("+5511999998888")).isEqualTo("+55119****8888");
     }
 
     @ParameterizedTest
-    @CsvSource(delimiter = '|', nullValues = "NULL", value = {
-            "abc|***",
-            "0123456789|**********",
-            "01234567890|012345*7890",
+    @ValueSource(strings = {
+            "abc",
+            "11999998888",
+            "5511999998888",
+            "(11) 99999-8888",
+            "+551199999888",
+            "+55119999988880",
+            "+4411999998888",
     })
-    void maskAcceptsAnyString(String input, String expected) {
-        assertThat(PhoneNumber.mask(input)).isEqualTo(expected);
+    void masksEntirelyWhatIsNotShapedLikeANormalizedNumber(String value) {
+        assertThat(PhoneNumber.mask(value)).isEqualTo("*".repeat(value.length()));
     }
 
     @Test

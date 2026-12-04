@@ -1,6 +1,7 @@
 package br.com.lazarin.bff.infra;
 
 import static br.com.lazarin.bff.Submissions.VALID;
+import static br.com.lazarin.bff.Submissions.accepted;
 import static br.com.lazarin.bff.Submissions.post;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.is;
@@ -39,17 +40,13 @@ class PublishTest {
         broker.close();
     }
 
-    private static String submit(String body) {
-        return post(body).statusCode(202).extract().path("messageId");
-    }
-
     private static JsonNode json(GetResponse response) throws IOException {
         return new ObjectMapper().readTree(response.getBody());
     }
 
     @Test
     void publishesTheNormalizedMessage() throws Exception {
-        String messageId = submit(VALID.replace("Olá", " Olá "));
+        String messageId = accepted(VALID.replace("Olá", " Olá "));
 
         GetResponse published = broker.take(QUEUE);
 
@@ -71,7 +68,7 @@ class PublishTest {
 
     @Test
     void omitsAbsentTranslatedText() throws Exception {
-        submit(VALID.replace("Hello", "  "));
+        accepted(VALID.replace("Hello", "  "));
 
         assertThat(json(broker.take(QUEUE)).has("translatedText")).isFalse();
     }
@@ -79,14 +76,14 @@ class PublishTest {
     @Test
     void publishesNothingForARejectedSubmission() throws Exception {
         post("{}").statusCode(400);
-        String accepted = submit(VALID);
+        String messageId = accepted(VALID);
 
-        assertThat(broker.take(QUEUE).getProps().getMessageId()).isEqualTo(accepted);
+        assertThat(broker.take(QUEUE).getProps().getMessageId()).isEqualTo(messageId);
     }
 
     @Test
     void deadLettersWhatTheQueueRejects() throws Exception {
-        String messageId = submit(VALID);
+        String messageId = accepted(VALID);
 
         broker.channel.basicReject(broker.take(QUEUE).getEnvelope().getDeliveryTag(), false);
 
@@ -104,6 +101,6 @@ class PublishTest {
         } finally {
             broker.channel.queueDelete(full);
         }
-        submit(VALID);
+        accepted(VALID);
     }
 }
