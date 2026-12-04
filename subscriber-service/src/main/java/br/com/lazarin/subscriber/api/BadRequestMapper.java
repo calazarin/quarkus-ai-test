@@ -8,8 +8,8 @@ import jakarta.ws.rs.ext.Provider;
 /**
  * The single place that turns an unusable request body into {@code 400}.
  *
- * <p>Handles a missing body ({@link InvalidMessageException} thrown by the
- * resource). Malformed JSON, wrongly typed fields and missing required
+ * <p>Handles a missing body ({@link InvalidMessageException} thrown by
+ * {@link DeliveryReceipt}). Malformed JSON, wrongly typed fields and missing required
  * fields (Jackson wraps the exception from {@code Message}'s constructor)
  * are answered with {@code 400} by Quarkus REST's Jackson integration;
  * {@code MessageResourceTest} pins that behavior.

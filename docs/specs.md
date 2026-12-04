@@ -152,7 +152,9 @@ One INFO log line per accepted Delivery, whose message is the structured-mode JS
 | `subscriber.fail-mode` | `none`, `4xx` (answers 400), `5xx` (answers 503), `timeout` (sleeps `subscriber.fail-delay`, default 5 s, then 202) | `none` |
 | `subscriber.fail-rate` | 0.0–1.0, the probability that a request is affected | `1.0` |
 
-Applied before the CloudEvent is logged. Injected failures log at WARN with `messageId`.
+Applied before the CloudEvent is logged, and only to requests that carry a usable Message: unusable bodies still answer `400`. An affected Delivery is still logged as received, and each injected failure logs at WARN with `messageId`. An unknown `fail-mode`, a `fail-rate` outside 0.0–1.0, or a negative `fail-delay` stops the service at startup.
+
+**Tests**: each mode through the endpoint (status, CloudEvent present or absent, WARN with `messageId`), `timeout` delays before the CloudEvent, rate 0.0 affects nothing, a partial rate affects only some requests, unusable bodies are not affected, invalid values are rejected.
 
 ## S11. Logging and PII
 
