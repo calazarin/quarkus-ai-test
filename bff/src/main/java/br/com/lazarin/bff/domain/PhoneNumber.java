@@ -83,9 +83,9 @@ public record PhoneNumber(String e164) {
      * {@code +5511999998888} becomes {@code +55119****8888}, keeping
      * {@code +55}, the DDD, the first digit and the last 4.
      *
-     * <p>Accepts any string. Anything not shaped like a normalized number is
-     * fully masked, because nothing tells which part of it is safe to show.
-     * {@code null} gives an empty string.
+     * <p>Accepts any string. Anything that is not 14 characters starting with
+     * {@code +55} is fully masked, because nothing tells which part of it is
+     * safe to show. {@code null} gives an empty string.
      */
     public static String mask(String value) {
         if (value == null) {
@@ -97,5 +97,11 @@ public record PhoneNumber(String e164) {
         return value.substring(0, MASK_KEEP_START)
                 + "*".repeat(NORMALIZED_LENGTH - MASK_KEEP_START - MASK_KEEP_END)
                 + value.substring(NORMALIZED_LENGTH - MASK_KEEP_END);
+    }
+
+    /** Masked, so that printing a number by accident leaks nothing. */
+    @Override
+    public String toString() {
+        return mask(e164);
     }
 }

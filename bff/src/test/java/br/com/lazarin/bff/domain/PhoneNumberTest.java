@@ -116,4 +116,9 @@ class PhoneNumberTest {
         assertThat(PhoneNumber.mask(null)).isEmpty();
         assertThat(PhoneNumber.mask("")).isEmpty();
     }
+
+    @Test
+    void printsMasked() {
+        assertThat(new PhoneNumber("+5511999998888")).hasToString("+55119****8888");
+    }
 }
