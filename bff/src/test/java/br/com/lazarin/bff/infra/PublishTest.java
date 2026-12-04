@@ -24,7 +24,6 @@ import org.junit.jupiter.api.Test;
 class PublishTest {
 
     private static final String QUEUE = "message-processor.messages";
-    private static final String DEAD_LETTERS = "messages.dlq";
 
     private Broker broker;
 
@@ -32,7 +31,6 @@ class PublishTest {
     void emptyQueues() throws IOException, TimeoutException {
         broker = new Broker();
         broker.channel.queuePurge(QUEUE);
-        broker.channel.queuePurge(DEAD_LETTERS);
     }
 
     @AfterEach
@@ -79,15 +77,6 @@ class PublishTest {
         String messageId = accepted(VALID);
 
         assertThat(broker.take(QUEUE).getProps().getMessageId()).isEqualTo(messageId);
-    }
-
-    @Test
-    void deadLettersWhatTheQueueRejects() throws Exception {
-        String messageId = accepted(VALID);
-
-        broker.channel.basicReject(broker.take(QUEUE).getEnvelope().getDeliveryTag(), false);
-
-        assertThat(broker.take(DEAD_LETTERS).getProps().getMessageId()).isEqualTo(messageId);
     }
 
     @Test

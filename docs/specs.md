@@ -71,10 +71,12 @@ Responses:
 
 ## S6. Message Processor
 
-Incoming channel `messages-in`, queue `message-processor.messages`, prefetch 10, `failure-strategy=reject`.
+Incoming channel `messages-in`, queue `message-processor.messages`, prefetch 10, `failure-strategy=reject`. The channel declares the topology of design §3. The body is read from its bytes, whatever the AMQP properties claim.
+
+A usable body is a single JSON object holding the S1 fields: `messageId` a UUID v4 in its 36-character form; `source`, `destination` and `originalText` non-blank strings; `submittedAt` an ISO-8601 instant; `translatedText` a string, where missing, `null` or blank mean absent. Unknown fields are ignored. Phones and texts are not re-validated against S2 and S3.
 
 For each message:
-1. Parse the body. If it is unparseable or fails the S1 invariants: log at ERROR, then reject. It goes to the DLQ without being recorded.
+1. Parse the body. If it is unparseable or fails the S1 invariants: log at ERROR, then reject. It goes to the DLQ without being recorded. The log line never quotes the body; its `messageId` is the AMQP `message_id` property when that is a UUID, and empty otherwise.
 2. Upsert into MongoDB (S7). Insert with `status=RECEIVED`, `attempts=0`, `receivedAt=now`. If the document already exists, leave the fields untouched.
 3. Deliver to the Subscriber (S8):
    - Timeout `processor.delivery.timeout=2s`.
@@ -199,13 +201,13 @@ Applied before the CloudEvent is logged, and only to requests that carry a usabl
 - Each service has a fixed HTTP port in its `application.properties` (see the port list below), the same in dev mode and inside containers; tests use a random port.
 - Every service is built, deployed and scaled independently: the Dockerfile is a shared recipe, but each service is its own image. In compose, of the application services only the front end and the BFF publish host ports; message-processor and subscriber-service are reachable only on the internal network, so they can be scaled (`docker compose up --scale message-processor=3`). Multiple processors share the queue as competing consumers.
 - `infra/docker-compose.yml`:
-  - Profile `full`: all services + infra. Compose runs prebuilt images `message-delivery/<service>:${APP_IMAGE_TAG}` (default `0.1.0-SNAPSHOT`; the front end is tagged the same), so parallel worktrees can use different tags. Each application container has a health check (Quarkus: `/q/health/ready`; front end: `HEALTHCHECK` in its Dockerfile), and `depends_on: condition: service_healthy` orders startup: subscriber-service, then message-processor (also after RabbitMQ and MongoDB), bff (after RabbitMQ), frontend (after bff, with `BFF_URL=http://bff:8080`).
+  - Profile `full`: all services + infra. Compose runs prebuilt images `message-delivery/<service>:${APP_IMAGE_TAG}` (default `0.1.0-SNAPSHOT`; the front end is tagged the same), so parallel worktrees can use different tags. Each application container has a health check (Quarkus: `/q/health/ready`; front end: `HEALTHCHECK` in its Dockerfile), and `depends_on: condition: service_healthy` orders startup: subscriber-service, then message-processor (also after RabbitMQ and MongoDB), bff (after RabbitMQ and message-processor, which declares the queue), frontend (after bff, with `BFF_URL=http://bff:8080`).
   - Profile `infra`: only RabbitMQ (management image), MongoDB and, from M3.2, observability. Data lives in named volumes.
   - Local-only security: default RabbitMQ credentials (`RABBITMQ_USERNAME`/`RABBITMQ_PASSWORD`, the same names the Quarkus RabbitMQ connector reads) and MongoDB without authentication.
   - Infrastructure ports (RabbitMQ, MongoDB, later the observability UIs) are published on `127.0.0.1` only, so tools on the developer's machine can reach them but the network cannot. They are overridable via `infra/.env` (template: `infra/.env.example`, which lists every override).
   - Requires Docker Engine 25+ (health check `start_interval`).
   - Health checks on RabbitMQ, Mongo and Elasticsearch, with `depends_on: condition: service_healthy`.
-- Dev Services configured so `quarkusDev` needs no manual infra (RabbitMQ exchanges and queues pre-declared via `quarkus.rabbitmq.devservices.*`).
+- Dev Services configured so `quarkusDev` needs no manual infra (RabbitMQ exchanges and queues pre-declared via `quarkus.rabbitmq.devservices.*`, defined once in `infra/rabbitmq/dev-services/` for the services that use the broker).
 - Ports: FE 3000, BFF 8080, Processor 8081 (internal only), Subscriber 8082 (internal only), RabbitMQ 5672/15672, Mongo 27017, Grafana 3001, Kibana 5601, Prometheus 9090, Elasticsearch 9200.
 
 ## S15. Testing

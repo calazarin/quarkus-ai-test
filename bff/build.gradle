@@ -6,3 +6,6 @@ dependencies {
     implementation 'io.quarkus:quarkus-rest-jackson'
     implementation 'io.quarkus:quarkus-messaging-rabbitmq'
 }
+
+// Dev Services broker topology, defined once for the services that share that broker.
+sourceSets.main.resources.srcDir rootProject.file('infra/rabbitmq/dev-services')

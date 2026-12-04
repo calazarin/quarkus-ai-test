@@ -91,13 +91,13 @@ If the Processor dies after the Subscriber's 2xx but before the ack, RabbitMQ re
 |---|---|---|
 | Exchange | `messages` | direct, durable |
 | Routing key | `message.submitted` | |
-| Queue | `message-processor.messages` | durable, `x-dead-letter-exchange=messages.dlx` |
+| Queue | `message-processor.messages` | durable, `x-dead-letter-exchange=messages.dlx`, `x-dead-letter-routing-key=message.submitted` |
 | DLX | `messages.dlx` | direct, durable |
-| DLQ | `messages.dlq` | durable, bound to `messages.dlx` |
+| DLQ | `messages.dlq` | durable, bound to `messages.dlx` with `message.submitted` |
 
 - Producer (BFF): `smallrye-rabbitmq` outgoing channel, persistent delivery mode, publisher confirms. It waits for the confirm before answering, and answers 503 on nack or timeout.
 - Consumer (Processor): `smallrye-rabbitmq` incoming channel, prefetch 10, manual ack via `Message.ack()`/`nack()`, and `failure-strategy=reject`. A rejected message goes to the DLX.
-- Topology is declared by the Processor (consumer side) through connector config; the BFF's channel declares only the `messages` exchange. Until the queue is bound, the broker confirms and discards what is published, so the queue must exist before the BFF accepts Submissions (roadmap M2.4). In dev and test, Dev Services config pre-declares the whole topology. Only the messaging adapter module and the configuration of each service know these names.
+- Topology is declared by the Processor (consumer side) through connector config; the BFF's channel declares only the `messages` exchange. Until the queue is bound, the broker confirms and discards what is published, so the queue must exist before the BFF accepts Submissions; in compose the BFF therefore starts after the Processor is healthy. In dev and test, Dev Services config pre-declares the whole topology, from one file shared by the services (`infra/rabbitmq/dev-services/`). Only the messaging adapter module and the configuration of each service know these names.
 
 ## 4. Data model (MongoDB)
 
@@ -154,6 +154,7 @@ In dev mode, the Processor reaches the Subscriber at a configurable URL. Run bot
 ├── frontend/                      # Next.js
 ├── infra/
 │   ├── docker-compose.yml
+│   ├── rabbitmq/dev-services/     # Dev Services topology, shared by bff and message-processor
 │   ├── otel-collector/config.yaml
 │   ├── grafana/{provisioning,dashboards}/
 │   ├── prometheus/prometheus.yml
