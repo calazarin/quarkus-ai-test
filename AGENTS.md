@@ -48,7 +48,7 @@ Package layout per Quarkus service: `br.com.lazarin.<service>.{api,domain,infra}
 ./gradlew :<service>:test                          # tests for one service
 ./gradlew build -Dquarkus.container-image.build=true   # build + JVM images message-delivery/<service>
 (cd frontend && npm install && npm run dev)        # front end dev on :3000
-(cd frontend && npm run lint && npm run build)     # front end checks
+(cd frontend && npm test && npm run lint && npm run build)   # front end tests and checks
 docker build -t message-delivery/frontend:0.1.0-SNAPSHOT frontend   # front end image (standalone server, non-root); same tag as the service images, see APP_IMAGE_TAG
 docker compose -f infra/docker-compose.yml --profile infra up -d --wait   # RabbitMQ + MongoDB, healthy
 # Port taken or other credentials? cp infra/.env.example infra/.env and edit
@@ -174,7 +174,7 @@ Several agent sessions can work at the same time: one session = one worktree = o
 ## Definition of done
 
 - [ ] Behavior matches the linked spec section(s); spec updated if it changed.
-- [ ] Tests from the spec exist and pass: `./gradlew build`; for `frontend/`, `npm run lint && npm run build` (Playwright from M4.4).
+- [ ] Tests from the spec exist and pass: `./gradlew build`; for `frontend/`, `npm test && npm run lint && npm run build` (Playwright from M4.4).
 - [ ] From M0.5 onward: `docker compose --profile full up` starts the system and all health checks pass.
 - [ ] From M4.1 onward (once M4.1 is `done`): the end-to-end smoke test passes against the compose stack.
 - [ ] No raw phone number in logs; `messageId` present in log lines for Message handling.

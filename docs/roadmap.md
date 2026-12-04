@@ -94,7 +94,7 @@ graph LR
 | M1.2 | BFF `POST /api/messages` with 400 field errors and single exception mapper | done | M1.1 | M1.3, M1.4, M1.5 | [S4](specs.md#s4-bff-api) | Until M1.3, `202` is answered without publishing (the Message is dropped); `503` arrives with M1.3. |
 | M1.3 | BFF publish with confirms (202 after confirm, 503 on failure), Dev Services topology | todo | M1.2 | M2.4, M2.8 | [S4](specs.md#s4-bff-api), [S5](specs.md#s5-broker-message-amqp) | |
 | M1.4 | BFF logging: phone masking + messageId MDC | todo | M1.2 | M4.3 | [S11](specs.md#s11-logging-and-pii) | `PhoneNumber.mask` does not yet follow S2 for values not in normalized form: it shows all but one digit of an 11-character raw value. Fix it to mask them entirely, as the Subscriber's `PhoneMask` does. |
-| M1.5 | Next.js form + Server Action + error/503/success UX | todo | M0.4, M1.2 | M2.8, M3.3 | [S13](specs.md#s13-front-end-nextjs) | |
+| M1.5 | Next.js form + Server Action + error/503/success UX | done | M0.4, M1.2 | M2.8, M3.3 | [S13](specs.md#s13-front-end-nextjs) | Front end unit tests run with `npm test` (`node --test`, no test library). |
 
 ## M2 — Delivery — Processor and Subscriber
 
@@ -115,7 +115,7 @@ graph LR
 |---|---|---|---|---|---|---|
 | M3.1 | OTel + Micrometer-OTel extensions and OTLP config in all services (LGTM in dev) | todo | M0.2 | M3.2 | [S12](specs.md#s12-observability) | Touches every service: do not run it in parallel with other items. JSON console logs in `prod` (S11) are set up only in the Subscriber: move `quarkus-logging-json` into the convention plugin and add the `%dev`/`%test` overrides to the other services. |
 | M3.2 | Compose observability: OTel Collector, Elasticsearch, Kibana, Prometheus, Tempo, Grafana | todo | M0.3, M3.1 | M3.3, M3.5, M3.6 | [S12](specs.md#s12-observability) | |
-| M3.3 | Next.js OTel instrumentation + traceparent to BFF | todo | M1.5, M3.2 | M3.4 | [S12](specs.md#s12-observability), [S13](specs.md#s13-front-end-nextjs) | |
+| M3.3 | Next.js OTel instrumentation + traceparent to BFF | todo | M1.5, M3.2 | M3.4 | [S12](specs.md#s12-observability), [S13](specs.md#s13-front-end-nextjs) | The BFF call is the `fetch` in `frontend/src/submission/bff.ts`; its failure log lines carry no `traceparent` or Message ID yet. |
 | M3.4 | Single trace FE → BFF → AMQP → Processor → Subscriber verified | todo | M2.8, M3.3 | M4.5 | [S12](specs.md#s12-observability) | |
 | M3.5 | Grafana dashboards per service, provisioned | todo | M2.8, M3.2 | M4.5 | [S12](specs.md#s12-observability) | |
 | M3.6 | Kibana data view + Message pipeline dashboard via init container | todo | M2.8, M3.2 | M4.5 | [S12](specs.md#s12-observability) | |
@@ -127,7 +127,7 @@ graph LR
 | M4.1 | Compose end-to-end smoke test (AC-1, AC-2) | todo | M2.8 | M4.2, M4.5 | [S15](specs.md#s15-testing) | Once done, the smoke test becomes part of every item's definition of done. |
 | M4.2 | Failure scenario tests: retries, 4xx, broker down (AC-3, AC-4, AC-5) | todo | M4.1, M2.3 | M4.5 | [S15](specs.md#s15-testing) | Compose does not pass failure injection settings to `subscriber-service` yet: add `SUBSCRIBER_FAIL_MODE`, `SUBSCRIBER_FAIL_RATE` and `SUBSCRIBER_FAIL_DELAY` with defaults (S10). |
 | M4.3 | PII leak test — no raw phone in logs (AC-9) | todo | M1.4, M2.2, M2.7 | M4.5 | [S11](specs.md#s11-logging-and-pii), [S15](specs.md#s15-testing) | |
-| M4.4 | Playwright happy path | todo | M2.8 | M4.5 | [S15](specs.md#s15-testing) | |
+| M4.4 | Playwright happy path | todo | M2.8 | M4.5 | [S15](specs.md#s15-testing) | The happy path needs the compose stack and no front-end change; the Message ID is in the `status` role region after submit. |
 | M4.5 | Hardening: README, AC checklist (AC-6, AC-7, AC-8), docs refresh | todo | M3.4, M3.5, M3.6, M4.1, M4.2, M4.3, M4.4 | L.4, L.5, L.6 | all | |
 
 ## Later
