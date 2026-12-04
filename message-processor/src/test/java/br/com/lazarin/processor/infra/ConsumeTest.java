@@ -97,6 +97,22 @@ class ConsumeTest {
     }
 
     @Test
+    void keepsTheMessageIdOnWhatTheConnectorLogsWhileRejecting() throws Exception {
+        Logger connectorLog = Logger.getLogger("io.smallrye.reactive.messaging.rabbitmq");
+        connectorLog.addHandler(capture);
+        try {
+            broker.publish("messages", MESSAGE_ID, MALFORMED);
+            broker.take(DEAD_LETTERS);
+        } finally {
+            connectorLog.removeHandler(capture);
+        }
+
+        assertThat(logged).filteredOn(record -> record.getLoggerName().startsWith(connectorLog.getName()))
+                .isNotEmpty()
+                .allSatisfy(record -> assertThat(record.getMdc("messageId")).isEqualTo(MESSAGE_ID));
+    }
+
+    @Test
     void doesNotLogAnAmqpMessageIdThatIsNotAUuid() throws Exception {
         broker.publish("messages", "+5511999998888", MALFORMED);
         broker.take(DEAD_LETTERS);

@@ -4,6 +4,7 @@ import br.com.lazarin.processor.domain.InvalidMessageException;
 import br.com.lazarin.processor.domain.Message;
 import io.smallrye.reactive.messaging.rabbitmq.IncomingRabbitMQMetadata;
 import jakarta.enterprise.context.ApplicationScoped;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletionStage;
 import org.eclipse.microprofile.reactive.messaging.Incoming;
@@ -26,34 +27,26 @@ public class MessageConsumer {
 
     @Incoming("messages-in")
     CompletionStage<Void> consume(org.eclipse.microprofile.reactive.messaging.Message<byte[]> incoming) {
-        Message message;
         try {
-            message = MessageBody.parse(incoming.getPayload());
+            Message message = MessageBody.parse(incoming.getPayload());
+            MDC.put(MDC_KEY, message.messageId().toString());
+            LOG.info("Message received");
+            return incoming.ack();
         } catch (InvalidMessageException unusable) {
             // The body cannot be trusted for an id; the AMQP property (spec S5) still can name the Message.
-            withMessageId(publishedId(incoming), () -> LOG.errorf("Message rejected: %s", unusable.getMessage()));
+            publishedId(incoming).ifPresent(id -> MDC.put(MDC_KEY, id.toString()));
+            LOG.errorf("Message rejected: %s", unusable.getMessage());
+            // Rejected while the MDC is set: the connector logs a line of its own here.
             return incoming.nack(unusable);
-        }
-        withMessageId(message.messageId(), () -> LOG.info("Message received"));
-        return incoming.ack();
-    }
-
-    /** The {@code message_id} property if it is a UUID: anything else could be personal data. */
-    private static UUID publishedId(org.eclipse.microprofile.reactive.messaging.Message<?> incoming) {
-        return incoming.getMetadata(IncomingRabbitMQMetadata.class)
-                .flatMap(IncomingRabbitMQMetadata::getMessageId)
-                .flatMap(MessageBody::uuid)
-                .orElse(null);
-    }
-
-    private static void withMessageId(UUID messageId, Runnable logging) {
-        if (messageId != null) {
-            MDC.put(MDC_KEY, messageId.toString());
-        }
-        try {
-            logging.run();
         } finally {
             MDC.remove(MDC_KEY);
         }
+    }
+
+    /** The {@code message_id} property if it is a UUID: anything else could be personal data. */
+    private static Optional<UUID> publishedId(org.eclipse.microprofile.reactive.messaging.Message<?> incoming) {
+        return incoming.getMetadata(IncomingRabbitMQMetadata.class)
+                .flatMap(IncomingRabbitMQMetadata::getMessageId)
+                .flatMap(MessageBody::uuid);
     }
 }

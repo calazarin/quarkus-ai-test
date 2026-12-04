@@ -31,6 +31,7 @@ class TopologyTest {
 
     @Test
     void declaresExchangeQueueAndDeadLettering() throws Exception {
+        Readiness.await();
         try (Broker broker = new Broker()) {
             broker.publish("declared.messages", MESSAGE_ID, "not json");
 
