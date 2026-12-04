@@ -2,14 +2,17 @@
  * The front end's only knowledge of the BFF: where it is and how it answers
  * (spec S4). Server side only; the browser never calls the BFF.
  */
-import type { Draft, FieldErrors } from "./draft.ts";
+import { DRAFT_FIELDS, type Draft, type FieldErrors } from "./draft.ts";
+
+/** What the BFF found wrong; `form` holds what concerns no single field. */
+export type RejectionErrors = FieldErrors & { form?: string };
 
 /** What became of a Draft handed to the BFF. */
 export type SubmissionOutcome =
   /** The system has durably accepted the Message. */
   | { status: "accepted"; messageId: string }
-  /** Invalid input. `form` holds what concerns no single field. */
-  | { status: "rejected"; errors: FieldErrors & { form?: string } }
+  /** Invalid input. */
+  | { status: "rejected"; errors: RejectionErrors }
   /**
    * No usable answer: worth trying again. After a timeout the Message may
    * nevertheless have been accepted.
@@ -18,7 +21,6 @@ export type SubmissionOutcome =
 
 // Longer than the BFF's publish confirm timeout (5 s), so its own 503 arrives first.
 const DEFAULT_TIMEOUT_MS = 10_000;
-const FIELDS: readonly string[] = ["source", "destination", "originalText", "translatedText"];
 
 /**
  * Submits the Draft. Configured by the server environment: `BFF_URL`
@@ -57,10 +59,11 @@ function interpret(status: number, text: string): SubmissionOutcome {
     return { status: "accepted", messageId: body.messageId };
   }
   if (status === 400 && Array.isArray(body?.errors) && body.errors.length > 0) {
-    const errors: FieldErrors & { form?: string } = {};
+    const errors: RejectionErrors = {};
     for (const { field, message } of body.errors as { field: string; message: string }[]) {
-      if (FIELDS.includes(field)) {
-        errors[field as keyof Draft] = message;
+      const known = DRAFT_FIELDS.find((name) => name === field);
+      if (known) {
+        errors[known] = message;
       } else {
         errors.form = `${field}: ${message}`;
       }

@@ -4,13 +4,11 @@
  * the BFF validates every Submission again and has the final say.
  */
 
-/** The four inputs of a Submission, as typed. Field names are those of spec S1. */
-export type Draft = {
-  source: string;
-  destination: string;
-  originalText: string;
-  translatedText: string;
-};
+/** The inputs of a Submission, in form order. Names are those of spec S1. */
+export const DRAFT_FIELDS = ["source", "destination", "originalText", "translatedText"] as const;
+
+/** The inputs of a Submission, as typed. */
+export type Draft = Record<(typeof DRAFT_FIELDS)[number], string>;
 
 /** At most one message per invalid field, readable by the person who typed it. */
 export type FieldErrors = Partial<Record<keyof Draft, string>>;
@@ -22,17 +20,12 @@ const MAX_TEXT_LENGTH = 1000;
 
 /** Reads the Draft from the posted form; a missing input reads as empty. */
 export function readDraft(form: FormData): Draft {
-  const read = (name: keyof Draft) => {
+  const entries = DRAFT_FIELDS.map((name) => {
     const value = form.get(name);
     // A posted form encodes a line break as CRLF, which would count as two characters.
-    return typeof value === "string" ? value.replaceAll("\r\n", "\n") : "";
-  };
-  return {
-    source: read("source"),
-    destination: read("destination"),
-    originalText: read("originalText"),
-    translatedText: read("translatedText"),
-  };
+    return [name, typeof value === "string" ? value.replaceAll("\r\n", "\n") : ""];
+  });
+  return Object.fromEntries(entries) as Draft;
 }
 
 /**

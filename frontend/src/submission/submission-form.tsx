@@ -2,14 +2,16 @@
 
 import { useActionState, useState, type SubmitEvent } from "react";
 import { submitMessage } from "./actions.ts";
-import { checkDraft, readDraft, type Draft, type FieldErrors } from "./draft.ts";
+import { checkDraft, DRAFT_FIELDS, readDraft, type Draft, type FieldErrors } from "./draft.ts";
 
-const FIELDS: { name: keyof Draft; label: string; multiline?: boolean; optional?: boolean; placeholder?: string }[] = [
-  { name: "source", label: "Source", placeholder: "(11) 99999-8888" },
-  { name: "destination", label: "Destination", placeholder: "(21) 98888-7777" },
-  { name: "originalText", label: "Original text", multiline: true },
-  { name: "translatedText", label: "Translated text", multiline: true, optional: true },
-];
+type Appearance = { label: string; multiline?: boolean; optional?: boolean; placeholder?: string };
+
+const APPEARANCE: Record<keyof Draft, Appearance> = {
+  source: { label: "Source", placeholder: "(11) 99999-8888" },
+  destination: { label: "Destination", placeholder: "(21) 98888-7777" },
+  originalText: { label: "Original text", multiline: true },
+  translatedText: { label: "Translated text", multiline: true, optional: true },
+};
 
 /**
  * The form that submits a Message (spec S13). Input stays in place until the
@@ -30,10 +32,9 @@ export function SubmissionForm() {
   }
 
   // While the browser's own checks fail, the last answer of the BFF is out of date.
-  const stale = Object.keys(localErrors).length > 0;
-  const outcome = stale || pending ? undefined : state?.outcome;
+  const outcome = pending || Object.keys(localErrors).length > 0 ? undefined : state?.outcome;
   const bffErrors = outcome?.status === "rejected" ? outcome.errors : undefined;
-  const errors: FieldErrors = stale ? localErrors : (bffErrors ?? {});
+  const errors: FieldErrors = bffErrors ?? localErrors;
 
   return (
     // React resets a form once its action completes, to the default values:
@@ -45,7 +46,8 @@ export function SubmissionForm() {
       )}
       {bffErrors?.form && <Banner>{bffErrors.form}</Banner>}
 
-      {FIELDS.map(({ name, label, multiline, optional, placeholder }) => {
+      {DRAFT_FIELDS.map((name) => {
+        const { label, multiline, optional, placeholder } = APPEARANCE[name];
         const error = errors[name];
         const Input = multiline ? "textarea" : "input";
         return (
