@@ -60,6 +60,14 @@ class MessageBodyTest {
     }
 
     @Test
+    void rejectsBytesThatAreNotText() {
+        // Looks like UTF-32 to the parser, then holds a code point that does not exist.
+        byte[] body = {0, 0, 0, '{', 0x7f, -1, -1, -1};
+
+        assertThatThrownBy(() -> MessageBody.parse(body)).isInstanceOf(InvalidMessageException.class);
+    }
+
+    @Test
     void neverQuotesTheBodyInTheReason() {
         for (String body : new String[] {
                 "+5511999998888", VALID.replace("2026-12-01T12:00:00.120Z", "+5511999998888")}) {

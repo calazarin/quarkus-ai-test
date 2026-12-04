@@ -2,13 +2,11 @@ package br.com.lazarin.processor.infra;
 
 import br.com.lazarin.processor.domain.InvalidMessageException;
 import br.com.lazarin.processor.domain.Message;
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.ObjectReader;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.Optional;
@@ -57,13 +55,11 @@ final class MessageBody {
     private static JsonNode object(byte[] body) {
         try {
             JsonNode json = JSON.readTree(body);
-            if (json != null && json.isObject()) {
+            if (json.isObject()) {
                 return json;
             }
-        } catch (JsonProcessingException malformed) {
-            // Dropped on purpose: parser messages quote the body.
-        } catch (IOException impossible) {
-            throw new UncheckedIOException(impossible);
+        } catch (IOException malformed) {
+            // Bad JSON or bad encoding. Dropped on purpose: parser messages quote the body.
         }
         throw new InvalidMessageException("body is not a JSON object");
     }
