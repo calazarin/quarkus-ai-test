@@ -17,6 +17,16 @@ x-quarkus-healthcheck: &quarkus-healthcheck
   start_period: 40s
   start_interval: 2s
 
+# RabbitMQ user: created by the broker, used by the services that connect to it.
+x-rabbitmq-username: &rabbitmq-username ${RABBITMQ_USERNAME:-message-delivery}
+x-rabbitmq-password: &rabbitmq-password ${RABBITMQ_PASSWORD:-message-delivery}
+
+# Broker connection of the Quarkus services that use RabbitMQ.
+x-rabbitmq-client: &rabbitmq-client
+  RABBITMQ_HOST: rabbitmq
+  RABBITMQ_USERNAME: *rabbitmq-username
+  RABBITMQ_PASSWORD: *rabbitmq-password
+
 name: message-delivery
 
 services:
@@ -32,8 +42,8 @@ services:
       # accepts connections from localhost, so other containers need a real user.
       # Applied only when the volume is first created: after changing them,
       # recreate the volume (docker compose ... down -v).
-      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USERNAME:-message-delivery}
-      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-message-delivery}
+      RABBITMQ_DEFAULT_USER: *rabbitmq-username
+      RABBITMQ_DEFAULT_PASS: *rabbitmq-password
     ports:
       - "127.0.0.1:${RABBITMQ_AMQP_PORT:-5672}:5672"
       - "127.0.0.1:${RABBITMQ_UI_PORT:-15672}:15672"   # management UI (inspect messages.dlq here)
@@ -92,6 +102,7 @@ services:
   bff:
     image: message-delivery/bff:${APP_IMAGE_TAG:-0.1.0-SNAPSHOT}
     profiles: [full]
+    environment: *rabbitmq-client
     ports:
       - "127.0.0.1:${BFF_PORT:-8080}:8080"
     depends_on:

@@ -1,6 +1,8 @@
 package br.com.lazarin.bff.api;
 
 import br.com.lazarin.bff.domain.Message;
+import br.com.lazarin.bff.infra.MessagePublisher;
+import br.com.lazarin.bff.infra.UnconfirmedPublishException;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
@@ -14,13 +16,20 @@ import org.jboss.resteasy.reactive.ResponseStatus;
  * Receives Submissions (spec S4).
  *
  * <p>{@code POST /api/messages} answers {@code 202} with the new Message ID
- * when the input satisfies specs S2 and S3, and {@code 400} otherwise; see
+ * once a Message satisfying specs S2 and S3 is confirmed by the broker. Invalid
+ * input answers {@code 400} and an unconfirmed publish {@code 503}; see
  * {@link ErrorResponseMapper}.
  */
 @Path("/api/messages")
 public class MessageResource {
 
     private static final Clock CLOCK = Clock.systemUTC();
+
+    private final MessagePublisher publisher;
+
+    MessageResource(MessagePublisher publisher) {
+        this.publisher = publisher;
+    }
 
     /** The {@code 202} body. */
     record SubmissionResponse(UUID messageId) {
@@ -38,8 +47,17 @@ public class MessageResource {
                 request.originalText(),
                 request.translatedText());
         return switch (submission) {
-            case Message.Submission.Accepted accepted -> new SubmissionResponse(accepted.message().messageId());
+            case Message.Submission.Accepted accepted -> published(accepted.message());
             case Message.Submission.Rejected rejected -> throw new RejectedSubmissionException(rejected.errors());
         };
+    }
+
+    private SubmissionResponse published(Message message) {
+        try {
+            publisher.publish(message);
+        } catch (UnconfirmedPublishException unconfirmed) {
+            throw new UnavailableBrokerException(unconfirmed);
+        }
+        return new SubmissionResponse(message.messageId());
     }
 }

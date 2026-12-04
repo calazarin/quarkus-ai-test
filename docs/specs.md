@@ -57,6 +57,7 @@ Responses:
 - Unknown JSON fields are ignored. Malformed JSON, a missing body, a body that is not a JSON object, or a field holding an object or array gives `400` with a single `field: "body"` entry. Numbers and booleans are read as text and then validated.
 - Other HTTP failures (e.g. `405`, `415`) keep the framework's response.
 - Exception-to-response mapping happens in one exception mapper per service.
+- A `503` means the broker did not confirm, not that the Message was certainly not published: a publish still in flight or waiting for the connection may reach the broker later. Submitting again creates a new Message ID.
 - Config: `bff.publish.confirm-timeout=5s`.
 
 **Tests**: `@QuarkusTest` with RabbitMQ Dev Service. Cases: 202 publishes the normalized message, 400 per rule, 503 when the channel is down.
