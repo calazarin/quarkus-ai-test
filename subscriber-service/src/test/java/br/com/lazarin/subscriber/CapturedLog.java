@@ -9,7 +9,7 @@ import org.jboss.logmanager.LogContext;
 import org.jboss.logmanager.formatters.PatternFormatter;
 
 /** Collects every record that reaches the root logger until closed. */
-public final class CapturedLog extends Handler implements AutoCloseable {
+public final class CapturedLog extends Handler {
 
     private final List<ExtLogRecord> records = new CopyOnWriteArrayList<>();
 

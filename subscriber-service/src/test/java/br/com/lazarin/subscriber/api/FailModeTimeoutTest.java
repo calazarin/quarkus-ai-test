@@ -14,7 +14,8 @@ import java.time.Duration;
 import java.util.Map;
 import java.util.UUID;
 import org.jboss.logmanager.ExtLogRecord;
-import org.junit.jupiter.api.AutoClose;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /** Spec S10: {@code timeout} delays the answer, then accepts the Delivery. */
@@ -31,8 +32,18 @@ class FailModeTimeoutTest {
         }
     }
 
-    @AutoClose
-    private final CapturedLog log = CapturedLog.start();
+    private CapturedLog log;
+
+    // Not a field initializer: Quarkus constructs a second, discarded instance whose capture nobody would close.
+    @BeforeEach
+    void startCapturing() {
+        log = CapturedLog.start();
+    }
+
+    @AfterEach
+    void stopCapturing() {
+        log.close();
+    }
 
     @Test
     void delaysThenAcceptsAndLogsTheCloudEventAfterTheWarning() {

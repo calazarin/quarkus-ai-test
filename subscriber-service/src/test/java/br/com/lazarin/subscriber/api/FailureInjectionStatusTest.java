@@ -9,7 +9,8 @@ import br.com.lazarin.subscriber.CapturedLog;
 import br.com.lazarin.subscriber.infra.CloudEventLogger;
 import br.com.lazarin.subscriber.infra.FailureInjection;
 import java.util.UUID;
-import org.junit.jupiter.api.AutoClose;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -18,8 +19,18 @@ import org.junit.jupiter.params.provider.ValueSource;
 abstract class FailureInjectionStatusTest {
 
     private final int injectedStatus;
-    @AutoClose
-    private final CapturedLog log = CapturedLog.start();
+    private CapturedLog log;
+
+    // Not a field initializer: Quarkus constructs a second, discarded instance whose capture nobody would close.
+    @BeforeEach
+    void startCapturing() {
+        log = CapturedLog.start();
+    }
+
+    @AfterEach
+    void stopCapturing() {
+        log.close();
+    }
 
     FailureInjectionStatusTest(int injectedStatus) {
         this.injectedStatus = injectedStatus;

@@ -102,8 +102,8 @@ graph LR
 |---|---|---|---|---|---|---|
 | M2.1 | Subscriber `POST /api/messages` (202/400) | done | M0.2 | M2.2, M2.3, M2.6 | [S8](specs.md#s8-subscriber-endpoint) | Logs a plain "Delivery received" line with `messageId` in the MDC; the CloudEvent log is M2.2, failure injection M2.3. |
 | M2.2 | Subscriber CloudEventLogger (structured, masked) | done | M2.1 | M2.8, M4.3 | [S9](specs.md#s9-cloudevent-built-in-subscriber-only), [S11](specs.md#s11-logging-and-pii) | JSON console logs in `prod` for the Subscriber; OTel log export comes with M3.1. CloudEvents SDK 3.0.0, the `cloudevents-api` version the Quarkus BOM pins. |
-| M2.3 | Subscriber failure injection (`fail-mode`, `fail-rate`) | todo | M2.1 | M4.2 | [S10](specs.md#s10-failure-injection-subscriber) | The `messageId` MDC is set inside `MessageResource.receive`. A failure-injection filter runs before it, so the MDC scope must cover the whole request for injected-failure WARN lines to carry `messageId` (S10, S11). |
-| M2.4 | Processor consumer, queue + DLX/DLQ topology, malformed → reject | todo | M0.2, M1.3 | M2.5, M2.7 | [S5](specs.md#s5-broker-message-amqp), [S6](specs.md#s6-message-processor) | |
+| M2.3 | Subscriber failure injection (`fail-mode`, `fail-rate`) | done | M2.1 | M4.2 | [S10](specs.md#s10-failure-injection-subscriber) | `DeliveryReceipt` owns the `messageId` MDC for the whole request; code handling a Delivery must not set or remove it. |
+| M2.4 | Processor consumer, queue + DLX/DLQ topology, malformed → reject | todo | M0.2, M1.3 | M2.5, M2.7 | [S5](specs.md#s5-broker-message-amqp), [S6](specs.md#s6-message-processor) | Trap: `@ConfigMapping` or `@ServerExceptionMapper` on our own classes can make `./gradlew build` fail with `UnsupportedClassVersionError` when Gradle runs on JDK 17, while tests alone still pass. Use `@ConfigProperty` with JDK types and a JAX-RS `ExceptionMapper`. |
 | M2.5 | Processor Mongo upsert, status model, index | todo | M2.4 | M2.6, L.1 | [S6](specs.md#s6-message-processor), [S7](specs.md#s7-mongodb-document) | |
 | M2.6 | Processor Delivery: SubscriberClient, retry/abort, ack/reject, status updates | todo | M2.5, M2.1 | M2.8, L.2, L.3 | [S6](specs.md#s6-message-processor) | |
 | M2.7 | Processor logging: masking + messageId MDC + Attempt outcomes | todo | M2.4 | M4.3 | [S11](specs.md#s11-logging-and-pii) | One masking function in the Processor, following S2 also for values not in normalized form; see the Subscriber's `PhoneMask`. |
@@ -125,7 +125,7 @@ graph LR
 | ID | Item | Status | Depends on | Blocks | Spec | Notes |
 |---|---|---|---|---|---|---|
 | M4.1 | Compose end-to-end smoke test (AC-1, AC-2) | todo | M2.8 | M4.2, M4.5 | [S15](specs.md#s15-testing) | Once done, the smoke test becomes part of every item's definition of done. |
-| M4.2 | Failure scenario tests: retries, 4xx, broker down (AC-3, AC-4, AC-5) | todo | M4.1, M2.3 | M4.5 | [S15](specs.md#s15-testing) | |
+| M4.2 | Failure scenario tests: retries, 4xx, broker down (AC-3, AC-4, AC-5) | todo | M4.1, M2.3 | M4.5 | [S15](specs.md#s15-testing) | Compose does not pass failure injection settings to `subscriber-service` yet: add `SUBSCRIBER_FAIL_MODE`, `SUBSCRIBER_FAIL_RATE` and `SUBSCRIBER_FAIL_DELAY` with defaults (S10). |
 | M4.3 | PII leak test — no raw phone in logs (AC-9) | todo | M1.4, M2.2, M2.7 | M4.5 | [S11](specs.md#s11-logging-and-pii), [S15](specs.md#s15-testing) | |
 | M4.4 | Playwright happy path | todo | M2.8 | M4.5 | [S15](specs.md#s15-testing) | |
 | M4.5 | Hardening: README, AC checklist (AC-6, AC-7, AC-8), docs refresh | todo | M3.4, M3.5, M3.6, M4.1, M4.2, M4.3, M4.4 | L.4, L.5, L.6 | all | |

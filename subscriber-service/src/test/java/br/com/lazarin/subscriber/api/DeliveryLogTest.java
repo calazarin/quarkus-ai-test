@@ -13,7 +13,8 @@ import java.util.UUID;
 import java.util.regex.Pattern;
 import org.jboss.logmanager.ExtLogRecord;
 import org.jboss.logmanager.formatters.PatternFormatter;
-import org.junit.jupiter.api.AutoClose;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /** Spec S9 and S11: what a Delivery leaves in the log. */
@@ -22,8 +23,18 @@ class DeliveryLogTest {
 
     private static final Pattern RAW_PHONE = Pattern.compile("\\+55\\d{11}");
 
-    @AutoClose
-    private final CapturedLog log = CapturedLog.start();
+    private CapturedLog log;
+
+    // Not a field initializer: Quarkus constructs a second, discarded instance whose capture nobody would close.
+    @BeforeEach
+    void startCapturing() {
+        log = CapturedLog.start();
+    }
+
+    @AfterEach
+    void stopCapturing() {
+        log.close();
+    }
 
     /** Everything of a log line that can carry content: MDC, message and the whole exception chain. */
     private static String everything(ExtLogRecord record) {
