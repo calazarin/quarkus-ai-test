@@ -182,9 +182,9 @@ Applied before the CloudEvent is logged, and only to requests that carry a usabl
 ## S13. Front end (Next.js)
 
 - Single page with the form (S1 input fields). Translated text is visibly optional.
-- Submits through a Server Action that calls the BFF at `BFF_URL` (server-only env var, required; `frontend/.env.development` sets `http://localhost:8080` for `next dev`). The browser never calls the BFF. The call times out after `BFF_TIMEOUT_MS` (default 10000, longer than the BFF's confirm timeout).
+- Submits through a Server Action that calls the BFF at `BFF_URL` (server-only env var, required, may carry a path prefix; `frontend/.env.development` sets `http://localhost:8080` for `next dev`). The browser never calls the BFF. The call times out after `BFF_TIMEOUT_MS` (positive whole number, default 10000, longer than the BFF's confirm timeout).
 - Light client validation mirrors S2 and S3 for UX. It checks the shape of a phone number but not whether the DDD is on the ANATEL list, which only the BFF knows. BFF errors (`400`) are mapped to field messages; an error about no form field (`body`) shows in a banner.
-- `503` shows a "try again" banner, and so does any other answer without a usable result: BFF unreachable, timeout, other status. The input stays in the form after any failure.
+- `503` shows a "try again" banner, and so does any other answer without a usable result: BFF unreachable, timeout, other status. The input stays in the form after any failure, including a failure of the Server Action call itself (front end unreachable, misconfiguration), which shows the same banner. The form needs JavaScript.
 - On `202`, shows the Message ID with a copy button and resets the form.
 - Phone numbers and texts never reach the front end's logs; the dev server's logging of Server Action arguments is off.
 - OTel Node instrumentation exports traces to the Collector and propagates `traceparent` to the BFF.

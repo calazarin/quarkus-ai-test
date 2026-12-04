@@ -17,6 +17,9 @@ const PHONE_SEPARATORS = /[\s()\-.]/g;
 // Shape only: which area codes (DDD) exist is left to the BFF, so the list lives in one place.
 const MOBILE_NUMBER = /^(\+55|55(?=\d{11}$))?[1-9][1-9]9\d{8}$/;
 const MAX_TEXT_LENGTH = 1000;
+// What the BFF trims (S3). Not `trim()`: it also removes U+FEFF and keeps U+001C–U+001F,
+// and the browser must never be stricter than the BFF.
+const SPACE = /[\t-\r\u001c-\u001f\p{Z}]/u;
 
 /** Reads the Draft from the posted form; a missing input reads as empty. */
 export function readDraft(form: FormData): Draft {
@@ -40,7 +43,7 @@ export function checkDraft(draft: Draft): FieldErrors {
     }
   }
   for (const field of ["originalText", "translatedText"] as const) {
-    const length = [...draft[field].trim()].length; // code points, not UTF-16 units
+    const length = trimmedLength(draft[field]);
     if (length === 0 && field === "originalText") {
       errors[field] = "is required";
     } else if (length > MAX_TEXT_LENGTH) {
@@ -48,4 +51,11 @@ export function checkDraft(draft: Draft): FieldErrors {
     }
   }
   return errors;
+}
+
+/** Length in code points, not UTF-16 units, ignoring surrounding space. */
+function trimmedLength(text: string): number {
+  const characters = [...text];
+  const first = characters.findIndex((c) => !SPACE.test(c));
+  return first < 0 ? 0 : characters.findLastIndex((c) => !SPACE.test(c)) - first + 1;
 }

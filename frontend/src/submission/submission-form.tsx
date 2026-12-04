@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState, type SubmitEvent } from "react";
-import { submitMessage } from "./actions.ts";
+import { submitMessage, type FormState } from "./actions.ts";
 import { checkDraft, DRAFT_FIELDS, readDraft, type Draft, type FieldErrors } from "./draft.ts";
 
 type Appearance = { label: string; multiline?: boolean; optional?: boolean; placeholder?: string };
@@ -14,15 +14,27 @@ const APPEARANCE: Record<keyof Draft, Appearance> = {
 };
 
 /**
+ * The Server Action, with a failure of the call itself (front end unreachable,
+ * stale deployment, server error) answered like an unavailable BFF; otherwise
+ * it would replace the page, and the input with it.
+ */
+async function submitKeepingInput(previous: FormState | null, form: FormData): Promise<FormState> {
+  try {
+    return await submitMessage(previous, form);
+  } catch {
+    return { outcome: { status: "unavailable" }, draft: readDraft(form) };
+  }
+}
+
+/**
  * The form that submits a Message (spec S13). Input stays in place until the
  * Message is accepted; then the form empties and shows the Message ID.
  */
 export function SubmissionForm() {
-  const [state, formAction, pending] = useActionState(submitMessage, null);
+  const [state, formAction, pending] = useActionState(submitKeepingInput, null);
   const [localErrors, setLocalErrors] = useState<FieldErrors>({});
 
-  // Preventing the default stops the Server Action. Without JavaScript this
-  // never runs and the BFF's validation is the only one.
+  // Preventing the default stops the Server Action.
   function check(event: SubmitEvent<HTMLFormElement>) {
     const errors = checkDraft(readDraft(new FormData(event.currentTarget)));
     setLocalErrors(errors);
@@ -31,8 +43,10 @@ export function SubmissionForm() {
     }
   }
 
-  // While the browser's own checks fail, the last answer of the BFF is out of date.
-  const outcome = pending || Object.keys(localErrors).length > 0 ? undefined : state?.outcome;
+  // While the browser's own checks fail, an earlier failure is out of date. A
+  // Message ID never is: it stays until the next Submission.
+  const superseded = Object.keys(localErrors).length > 0 && state?.outcome.status !== "accepted";
+  const outcome = pending || superseded ? undefined : state?.outcome;
   const bffErrors = outcome?.status === "rejected" ? outcome.errors : undefined;
   const errors: FieldErrors = bffErrors ?? localErrors;
 

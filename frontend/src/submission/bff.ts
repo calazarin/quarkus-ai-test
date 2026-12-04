@@ -24,22 +24,21 @@ const DEFAULT_TIMEOUT_MS = 10_000;
 
 /**
  * Submits the Draft. Configured by the server environment: `BFF_URL`
- * (required) and `BFF_TIMEOUT_MS` (default 10000).
+ * (required; may carry a path prefix) and `BFF_TIMEOUT_MS` (a positive whole
+ * number, default 10000).
  *
- * @throws Error if `BFF_URL` is not set
+ * @throws Error if either variable is misconfigured
  */
 export async function submitToBff(draft: Draft): Promise<SubmissionOutcome> {
-  const baseUrl = process.env.BFF_URL;
-  if (!baseUrl) {
-    throw new Error("BFF_URL is not set");
-  }
+  const endpoint = messagesEndpoint();
+  const timeout = timeoutMillis();
   try {
-    const response = await fetch(new URL("/api/messages", baseUrl), {
+    const response = await fetch(endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(draft),
       cache: "no-store",
-      signal: AbortSignal.timeout(Number(process.env.BFF_TIMEOUT_MS || DEFAULT_TIMEOUT_MS)),
+      signal: AbortSignal.timeout(timeout),
     });
     const outcome = interpret(response.status, await response.text());
     if (outcome.status === "unavailable") {
@@ -48,9 +47,38 @@ export async function submitToBff(draft: Draft): Promise<SubmissionOutcome> {
     }
     return outcome;
   } catch (failure) {
-    console.error(`Submission failed: BFF unreachable (${failure instanceof Error ? failure.name : "unknown"})`);
+    console.error(`Submission failed: BFF unreachable (${reason(failure)})`);
     return { status: "unavailable" };
   }
+}
+
+function messagesEndpoint(): URL {
+  const base = process.env.BFF_URL;
+  if (!base) {
+    throw new Error("BFF_URL is not set");
+  }
+  return new URL("api/messages", base.endsWith("/") ? base : `${base}/`);
+}
+
+function timeoutMillis(): number {
+  const configured = process.env.BFF_TIMEOUT_MS;
+  if (!configured) {
+    return DEFAULT_TIMEOUT_MS;
+  }
+  if (!/^[1-9]\d*$/.test(configured)) {
+    throw new Error(`BFF_TIMEOUT_MS is not a positive whole number: ${configured}`);
+  }
+  return Number(configured);
+}
+
+/** Names a fetch failure without its message, which is free text. */
+function reason(failure: unknown): string {
+  if (!(failure instanceof Error)) {
+    return "unknown";
+  }
+  // fetch reports every network failure as a TypeError; the cause's code tells them apart.
+  const code = (failure.cause as { code?: unknown } | undefined)?.code;
+  return typeof code === "string" ? `${failure.name}, ${code}` : failure.name;
 }
 
 function interpret(status: number, text: string): SubmissionOutcome {

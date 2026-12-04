@@ -113,6 +113,35 @@ describe("submitToBff (S4, S13)", () => {
     assert.doesNotMatch(logged.join("\n"), /99999|98888|Olá/);
   });
 
+  it("keeps a path prefix of BFF_URL", async () => {
+    process.env.BFF_URL = `${url}/gateway`;
+    let path: string | undefined;
+    reply = (request, body, response) => {
+      path = request.url;
+      answer(202, '{"messageId":"7f0c"}')(request, body, response);
+    };
+
+    await submitToBff(draft);
+
+    assert.equal(path, "/gateway/api/messages");
+  });
+
+  it("logs why the BFF could not be reached", async () => {
+    process.env.BFF_URL = "http://bff.invalid";
+
+    await submitToBff(draft);
+
+    assert.match(logged.join("\n"), /ENOTFOUND|EAI_AGAIN/);
+  });
+
+  for (const timeout of ["10s", "-1", "0", "1.5"]) {
+    it(`fails loudly when BFF_TIMEOUT_MS is "${timeout}"`, async () => {
+      process.env.BFF_TIMEOUT_MS = timeout;
+
+      await assert.rejects(submitToBff(draft), /BFF_TIMEOUT_MS/);
+    });
+  }
+
   it("fails loudly when BFF_URL is not configured", async () => {
     delete process.env.BFF_URL;
 

@@ -65,6 +65,16 @@ describe("checkDraft: texts (S3)", () => {
   }
 });
 
+describe("checkDraft: trims exactly what the BFF trims (S3)", () => {
+  it("does not call a lone U+FEFF blank", () => {
+    assert.deepEqual(checkDraft({ ...valid, originalText: "﻿" }), {});
+  });
+
+  it("trims the control characters U+001C to U+001F", () => {
+    assert.deepEqual(checkDraft({ ...valid, originalText: `${"a".repeat(1000)}\u001c\u001f` }), {});
+  });
+});
+
 describe("readDraft", () => {
   it("reads the form fields as typed, without normalizing numbers", () => {
     const form = new FormData();

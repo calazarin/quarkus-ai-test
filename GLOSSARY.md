@@ -32,6 +32,10 @@ _Avoid_: translation result, target text
 
 ### The lifecycle
 
+**Draft**:
+What a person has typed into the form, not yet accepted by the system and so not yet a Message.
+_Avoid_: payload, form data
+
 **Submission**:
 The act of a person handing a valid Message to the system; it ends when the system has durably accepted the Message.
 _Avoid_: post, publish, send
