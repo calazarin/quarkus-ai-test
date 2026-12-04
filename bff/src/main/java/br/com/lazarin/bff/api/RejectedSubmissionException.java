@@ -3,8 +3,8 @@ package br.com.lazarin.bff.api;
 import br.com.lazarin.bff.domain.FieldError;
 import java.util.List;
 
-/** A Submission cannot be accepted; {@link ErrorResponseMapper} answers it with {@code 400}. */
-class RejectedSubmissionException extends RuntimeException {
+/** The input of a Submission is invalid; {@link ErrorResponseMapper} answers it with {@code 400}. */
+final class RejectedSubmissionException extends FailedSubmissionException {
 
     private final transient List<FieldError> errors;
 

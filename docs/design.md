@@ -97,7 +97,7 @@ If the Processor dies after the Subscriber's 2xx but before the ack, RabbitMQ re
 
 - Producer (BFF): `smallrye-rabbitmq` outgoing channel, persistent delivery mode, publisher confirms. It waits for the confirm before answering, and answers 503 on nack or timeout.
 - Consumer (Processor): `smallrye-rabbitmq` incoming channel, prefetch 10, manual ack via `Message.ack()`/`nack()`, and `failure-strategy=reject`. A rejected message goes to the DLX.
-- Topology is declared by the Processor (consumer side) through connector config, and in dev also by Dev Services config. Only the messaging adapter module in each service knows these names.
+- Topology is declared by the Processor (consumer side) through connector config; the BFF's channel declares only the `messages` exchange. Until the queue is bound, the broker confirms and discards what is published, so the queue must exist before the BFF accepts Submissions (roadmap M2.4). In dev and test, Dev Services config pre-declares the whole topology. Only the messaging adapter module and the configuration of each service know these names.
 
 ## 4. Data model (MongoDB)
 

@@ -1,5 +1,7 @@
 package br.com.lazarin.bff.api;
 
+import static br.com.lazarin.bff.Submissions.VALID;
+import static br.com.lazarin.bff.Submissions.post;
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.matchesPattern;
@@ -8,7 +10,6 @@ import static org.hamcrest.Matchers.notNullValue;
 
 import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.http.ContentType;
-import io.restassured.response.ValidatableResponse;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -20,18 +21,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 @QuarkusTest
 class MessageResourceTest {
 
-    private static final String VALID = """
-            {"source":"(11) 99999-8888","destination":"21988887777",
-             "originalText":"Olá","translatedText":"Hello"}""";
-
     private static final String UUID_V4 =
             "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}";
-
-    private static ValidatableResponse post(String body) {
-        return given().contentType(ContentType.JSON).body(body)
-                .when().post("/api/messages")
-                .then();
-    }
 
     @Test
     void acceptsValidSubmissionWithItsMessageId() {
