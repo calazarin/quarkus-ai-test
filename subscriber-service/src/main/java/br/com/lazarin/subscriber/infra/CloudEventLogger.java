@@ -31,7 +31,7 @@ public class CloudEventLogger {
     private static final String TYPE = "br.com.lazarin.message.received";
     private static final JsonFormat FORMAT = new JsonFormat();
 
-    /** Logs {@code message} as received now. The caller owns the MDC. */
+    /** Logs {@code message} as received now. */
     public void log(Message message) {
         LOG.info(envelope(message, Instant.now()));
     }

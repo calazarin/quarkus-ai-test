@@ -4,6 +4,7 @@ import static io.restassured.RestAssured.given;
 
 import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.http.ContentType;
+import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
@@ -25,34 +26,43 @@ class MessageResourceTest {
         return given().contentType(ContentType.JSON).body(body);
     }
 
+    /** {@link #VALID} under another {@code messageId}. */
+    static String withMessageId(String messageId) {
+        return VALID.replace("3f2b8c1e-0000-4000-8000-000000000001", messageId);
+    }
+
+    static Response deliver(String body) {
+        return json(body).when().post("/api/messages");
+    }
+
     @Test
     void acceptsCompleteMessage() {
-        json(VALID).when().post("/api/messages").then().statusCode(202);
+        deliver(VALID).then().statusCode(202);
     }
 
     @Test
     void acceptsMessageWithoutTranslatedText() {
-        json(VALID.replace("\"translatedText\":\"Hello\",", ""))
-                .when().post("/api/messages").then().statusCode(202);
+        deliver(VALID.replace("\"translatedText\":\"Hello\",", ""))
+                .then().statusCode(202);
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"\"\"", "\"  \"", "null"})
     void acceptsBlankAndNullTranslatedText(String translated) {
-        json(VALID.replace("\"Hello\"", translated))
-                .when().post("/api/messages").then().statusCode(202);
+        deliver(VALID.replace("\"Hello\"", translated))
+                .then().statusCode(202);
     }
 
     @Test
     void ignoresUnknownFields() {
-        json(VALID.replace("\"originalText\"", "\"extra\":1,\"originalText\""))
-                .when().post("/api/messages").then().statusCode(202);
+        deliver(VALID.replace("\"originalText\"", "\"extra\":1,\"originalText\""))
+                .then().statusCode(202);
     }
 
     @Test
     void acceptsDuplicates() {
-        json(VALID).when().post("/api/messages").then().statusCode(202);
-        json(VALID).when().post("/api/messages").then().statusCode(202);
+        deliver(VALID).then().statusCode(202);
+        deliver(VALID).then().statusCode(202);
     }
 
     static Stream<String> badBodies() {
@@ -73,6 +83,6 @@ class MessageResourceTest {
     @ParameterizedTest
     @MethodSource("badBodies")
     void rejectsUnusableBody(String body) {
-        json(body).when().post("/api/messages").then().statusCode(400);
+        deliver(body).then().statusCode(400);
     }
 }
