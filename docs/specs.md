@@ -160,8 +160,8 @@ Applied before the CloudEvent is logged, and only to requests that carry a usabl
 ## S11. Logging and PII
 
 - Every service logs these events with `messageId` in the MDC:
-  - Submission accepted or rejected (BFF)
-  - publish confirmed or failed (BFF)
+  - Submission accepted or rejected (BFF). Accepted means published and confirmed; the line shows both numbers masked. A rejected Submission never became a Message, so its line has no `messageId`; it names the invalid fields only
+  - publish confirmed or failed (BFF), a failure with its cause
   - received, each Attempt with outcome, delivered, failed (Processor)
   - received, CloudEvent, injected failure (Subscriber)
 - Production mode: JSON console logs + OTel log export. Dev mode: human-readable console.

@@ -2,14 +2,17 @@ package br.com.lazarin.bff.infra;
 
 import static br.com.lazarin.bff.Submissions.VALID;
 import static br.com.lazarin.bff.Submissions.post;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.is;
 
+import br.com.lazarin.bff.CapturedLog;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
 import io.restassured.http.ContentType;
 import java.util.Map;
 import org.junit.jupiter.api.RepeatedTest;
+import org.junit.jupiter.api.Test;
 
 /** Spec S4: without a broker there is no confirm, so a Submission is answered {@code 503}. */
 @QuarkusTest
@@ -33,5 +36,20 @@ class UnreachableBrokerTest {
         post(VALID).statusCode(503)
                 .contentType(ContentType.JSON)
                 .body("error", is("broker_unavailable"));
+    }
+
+    @Test
+    void logsTheFailedPublishWithMessageIdAndCause() {
+        try (CapturedLog log = CapturedLog.start()) {
+            post(VALID).statusCode(503);
+
+            assertThat(log.fromService()).singleElement().satisfies(line -> {
+                assertThat(line.getFormattedMessage()).isEqualTo("Publish failed");
+                assertThat(line.getLevel().getName()).isEqualTo("WARN");
+                assertThat(line.getMdc("messageId")).isNotNull();
+                assertThat(line.getThrown()).isNotNull();
+            });
+            log.assertNothingPrivate();
+        }
     }
 }

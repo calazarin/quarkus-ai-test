@@ -30,6 +30,7 @@ public record PhoneNumber(String e164) {
     private static final Pattern E164 = Pattern.compile("\\+55[1-9][1-9]9\\d{8}");
     private static final Pattern NATIONAL_MOBILE = Pattern.compile("[1-9][1-9]9\\d{8}");
     private static final int NATIONAL_WITH_COUNTRY_CODE_LENGTH = 13;
+    private static final int NORMALIZED_LENGTH = 14;
     private static final int MASK_KEEP_START = 6;
     private static final int MASK_KEEP_END = 4;
 
@@ -78,29 +79,29 @@ public record PhoneNumber(String e164) {
     }
 
     /**
-     * The only form in which a number may appear in logs: keeps {@code +55},
-     * the DDD, the first digit and the last 4 digits.
-     * {@code +5511999998888} becomes {@code +55119****8888}.
-     */
-    public String masked() {
-        return mask(e164);
-    }
-
-    /**
-     * Masks any string, valid number or not, the same way as {@link #masked()}:
-     * everything between the first 6 and the last 4 characters becomes
-     * {@code *}. Strings too short to have a middle are fully masked, and
-     * {@code null} gives an empty string.
+     * The only form in which a number may appear in logs (specs S2, S11):
+     * {@code +5511999998888} becomes {@code +55119****8888}, keeping
+     * {@code +55}, the DDD, the first digit and the last 4.
+     *
+     * <p>Accepts any string. Anything that is not 14 characters starting with
+     * {@code +55} is fully masked, because nothing tells which part of it is
+     * safe to show. {@code null} gives an empty string.
      */
     public static String mask(String value) {
         if (value == null) {
             return "";
         }
-        if (value.length() <= MASK_KEEP_START + MASK_KEEP_END) {
+        if (value.length() != NORMALIZED_LENGTH || !value.startsWith("+55")) {
             return "*".repeat(value.length());
         }
         return value.substring(0, MASK_KEEP_START)
-                + "*".repeat(value.length() - MASK_KEEP_START - MASK_KEEP_END)
-                + value.substring(value.length() - MASK_KEEP_END);
+                + "*".repeat(NORMALIZED_LENGTH - MASK_KEEP_START - MASK_KEEP_END)
+                + value.substring(NORMALIZED_LENGTH - MASK_KEEP_END);
+    }
+
+    /** Masked, so that printing a number by accident leaks nothing. */
+    @Override
+    public String toString() {
+        return mask(e164);
     }
 }

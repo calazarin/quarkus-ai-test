@@ -44,6 +44,13 @@ class MessageTest {
     }
 
     @Test
+    void printsOnlyItsMessageId() {
+        Message m = accepted(submit("11999998888", "21988887777", "Olá", "Hello"));
+
+        assertThat(m).hasToString("Message[messageId=" + m.messageId() + "]");
+    }
+
+    @Test
     void submittedAtIsTruncatedToMilliseconds() {
         Clock micros = Clock.fixed(Instant.parse("2026-01-02T03:04:05.123456Z"), ZoneOffset.UTC);
         Message m = accepted(Message.submit(micros, "11999998888", "11999998888", "a", null));
