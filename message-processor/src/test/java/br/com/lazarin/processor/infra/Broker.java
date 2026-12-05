@@ -1,21 +1,22 @@
 package br.com.lazarin.processor.infra;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
 import com.rabbitmq.client.AMQP;
 import com.rabbitmq.client.Channel;
 import com.rabbitmq.client.Connection;
 import com.rabbitmq.client.ConnectionFactory;
 import com.rabbitmq.client.GetResponse;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
-import java.time.Duration;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicReference;
 import org.eclipse.microprofile.config.Config;
 import org.eclipse.microprofile.config.ConfigProvider;
 
 /** A test's own connection to the Dev Services RabbitMQ, standing in for the BFF and for whoever inspects the DLQ. */
 final class Broker implements AutoCloseable {
+
+    static final String DEAD_LETTERS = "messages.dlq";
 
     private final Connection connection;
     final Channel channel;
@@ -42,15 +43,17 @@ final class Broker implements AutoCloseable {
     }
 
     /** The next message of the queue, waiting briefly for it (fails if none comes); acknowledged. */
-    GetResponse take(String queue) throws IOException, InterruptedException {
-        long deadline = System.nanoTime() + Duration.ofSeconds(10).toNanos();
-        GetResponse response = channel.basicGet(queue, true);
-        while (response == null && System.nanoTime() < deadline) {
-            Thread.sleep(50);
-            response = channel.basicGet(queue, true);
-        }
-        assertThat(response).as("a message on %s", queue).isNotNull();
-        return response;
+    GetResponse take(String queue) {
+        AtomicReference<GetResponse> taken = new AtomicReference<>();
+        Await.until("a message on " + queue, () -> {
+            try {
+                taken.set(channel.basicGet(queue, true));
+            } catch (IOException failure) {
+                throw new UncheckedIOException(failure);
+            }
+            return taken.get() != null;
+        });
+        return taken.get();
     }
 
     @Override

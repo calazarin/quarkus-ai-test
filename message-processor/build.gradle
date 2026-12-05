@@ -5,6 +5,7 @@ plugins {
 dependencies {
     implementation 'io.quarkus:quarkus-jackson'
     implementation 'io.quarkus:quarkus-messaging-rabbitmq'
+    implementation 'io.quarkus:quarkus-mongodb-client'
 }
 
 // Dev Services broker topology, defined once for the services that share that broker.
