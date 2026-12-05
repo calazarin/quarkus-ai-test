@@ -10,6 +10,7 @@ import jakarta.ws.rs.ext.ReaderInterceptorContext;
 import java.io.CharConversionException;
 import java.io.IOException;
 import java.util.List;
+import org.jboss.logging.Logger;
 
 /**
  * Rejects a request body that cannot be read (malformed JSON, no object, a
@@ -23,6 +24,8 @@ import java.util.List;
 @Provider
 public class UnreadableBodyInterceptor implements ReaderInterceptor {
 
+    private static final Logger LOG = Logger.getLogger(UnreadableBodyInterceptor.class);
+
     @Override
     public Object aroundReadFrom(ReaderInterceptorContext context) throws IOException {
         Object body;
@@ -35,6 +38,8 @@ public class UnreadableBodyInterceptor implements ReaderInterceptor {
             if (failure.getCause() instanceof JsonProcessingException) {
                 throw unreadableBody();
             }
+            // Logged by status only: this failure and its cause can quote the body, which holds Message texts.
+            LOG.warnf("Submission body not read: HTTP %d", failure.getResponse().getStatus());
             throw failure;
         }
         if (body == null) {
