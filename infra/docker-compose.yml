@@ -88,7 +88,9 @@ services:
     image: message-delivery/message-processor:${APP_IMAGE_TAG:-0.1.0-SNAPSHOT}
     profiles: [full]
     # No published port: competing consumers on the queue, so it can be scaled.
-    environment: *rabbitmq-client
+    environment:
+      <<: *rabbitmq-client
+      QUARKUS_MONGODB_CONNECTION_STRING: mongodb://mongodb:27017
     depends_on:
       rabbitmq:
         condition: service_healthy

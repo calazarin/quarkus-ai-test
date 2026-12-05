@@ -118,7 +118,7 @@ Database `message_delivery`, collection `messages`, one document per Message:
 }
 ```
 
-`translatedText` is omitted when absent. Index: `{status: 1, receivedAt: -1}` for troubleshooting queries. The document shape is known only to the Processor's persistence module.
+The instants are stored as BSON dates; they are written as strings above only for reading. `translatedText` is omitted when absent. Index: `{status: 1, receivedAt: -1}` for troubleshooting queries. The document shape is known only to the Processor's persistence module.
 
 ## 5. Observability
 

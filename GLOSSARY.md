@@ -57,5 +57,5 @@ Where a Message stands in its lifecycle: **Received** (recorded, not yet deliver
 _Avoid_: state, stage
 
 **Dead-lettered message**:
-A Message whose Delivery was abandoned and which is set aside, untouched, for a person to inspect.
+A Message the system gave up on, because its Delivery was abandoned or it could not be recorded, and which is set aside, untouched, for a person to inspect.
 _Avoid_: poison message, error message, failed queue item

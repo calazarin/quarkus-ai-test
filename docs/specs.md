@@ -77,7 +77,7 @@ A usable body is a single JSON object holding the S1 fields: `messageId` a UUID 
 
 For each message:
 1. Parse the body. If it is unparseable or fails the S1 invariants: log at ERROR, then reject. It goes to the DLQ without being recorded. The log line never quotes the body; its `messageId` is the AMQP `message_id` property when that is a UUID, and empty otherwise.
-2. Upsert into MongoDB (S7). Insert with `status=RECEIVED`, `attempts=0`, `receivedAt=now`. If the document already exists, leave the fields untouched.
+2. Upsert into MongoDB (S7). Insert with `status=RECEIVED`, `attempts=0`, `receivedAt=now`. If the document already exists, leave the fields untouched. If the Message cannot be stored (such as an instant beyond what a BSON date holds) or MongoDB does not confirm the write: log at ERROR, then reject. The Message goes to the DLQ for manual redrive; it is not requeued, since ADR-0001 rejects requeue loops. So during a MongoDB outage longer than the waits below, consumed Messages are dead-lettered unrecorded. The log line and the rejection name the kind of failure and the MongoDB error code only, because the driver's report can quote the Message. The wait before giving up is bounded by `quarkus.mongodb.server-selection-timeout=30s` and `quarkus.mongodb.read-timeout=10s`. A write whose answer was lost may still have been applied.
 3. Deliver to the Subscriber (S8):
    - Timeout `processor.delivery.timeout=2s`.
    - `@Retry` with `maxRetries=3`, delay 1 s, exponential factor 2, jitter 200 ms.
@@ -85,6 +85,8 @@ For each message:
    - Each Attempt increments `attempts`.
 4. On 2xx: set `status=DELIVERED` and `deliveredAt=now`, then ack.
 5. On abort or exhausted retries: set `status=FAILED`, then reject (`requeue=false`).
+
+Messages are handled off the event loop, concurrently up to the prefetch, in no particular order.
 
 All retry values are configurable, using Fault Tolerance config keys under `processor.delivery.*`. Callers never pass them. The Subscriber base URL is `quarkus.rest-client.subscriber.url`.
 
@@ -102,9 +104,12 @@ Database `message_delivery`, collection `messages`. The shape is in design §4.
 - `_id` = `messageId`.
 - `status` ∈ `RECEIVED | DELIVERED | FAILED`.
 - `attempts` is an int.
-- `receivedAt` and `deliveredAt` are instants; `deliveredAt` only when DELIVERED.
+- `submittedAt`, `receivedAt` and `deliveredAt` are BSON dates (millisecond precision); `deliveredAt` only when DELIVERED.
 - `translatedText` is omitted when absent.
-- Index `{status: 1, receivedAt: -1}`.
+- Index `{status: 1, receivedAt: -1}`, created when the Processor starts; it does not start if MongoDB cannot be reached, so that nothing is consumed against a store that was never there.
+- The server is `quarkus.mongodb.connection-string` (compose: `mongodb://mongodb:27017`); unset in dev and test, where Dev Services start one.
+
+**Tests**: with the MongoDB Dev Service: document shape, absent `translatedText`, a redelivery leaves the document untouched, a refused write dead-letters the Message without its content reaching the logs, the index exists.
 
 ## S8. Subscriber endpoint
 

@@ -2,6 +2,7 @@ package br.com.lazarin.processor.infra;
 
 import br.com.lazarin.processor.domain.InvalidMessageException;
 import br.com.lazarin.processor.domain.Message;
+import io.smallrye.reactive.messaging.annotations.Blocking;
 import io.smallrye.reactive.messaging.rabbitmq.IncomingRabbitMQMetadata;
 import jakarta.enterprise.context.ApplicationScoped;
 import java.util.Optional;
@@ -15,9 +16,13 @@ import org.jboss.logging.MDC;
  * Takes Messages off the broker (spec S6). Queue, topology, prefetch and
  * connection are configuration of the incoming channel.
  *
- * <p>An unusable body is logged at ERROR and rejected, which dead-letters it
- * untouched. A usable Message is logged as received and acknowledged; nothing
- * records or delivers it yet.
+ * <p>A usable Message is logged as received, recorded, and only then
+ * acknowledged; nothing delivers it yet. An unusable body, or a Message that
+ * cannot be recorded, is logged at ERROR and rejected, which dead-letters it
+ * untouched.
+ *
+ * <p>Messages are handled on worker threads, several at a time and in no
+ * particular order, as many as the prefetch allows.
  */
 @ApplicationScoped
 public class MessageConsumer {
@@ -25,13 +30,24 @@ public class MessageConsumer {
     private static final Logger LOG = Logger.getLogger(MessageConsumer.class);
     private static final String MDC_KEY = "messageId";
 
+    private final MessageStore store;
+
+    MessageConsumer(MessageStore store) {
+        this.store = store;
+    }
+
     @Incoming("messages-in")
+    @Blocking(ordered = false)
     CompletionStage<Void> consume(org.eclipse.microprofile.reactive.messaging.Message<byte[]> incoming) {
         try {
             Message message = MessageBody.parse(incoming.getPayload());
             MDC.put(MDC_KEY, message.messageId().toString());
             LOG.info("Message received");
+            store.recordReceived(message);
             return incoming.ack();
+        } catch (RecordingFailedException unrecorded) {
+            LOG.errorf("Message not recorded: %s", unrecorded.getMessage());
+            return incoming.nack(unrecorded);
         } catch (InvalidMessageException unusable) {
             // The body cannot be trusted for an id; the AMQP property (spec S5) still can name the Message.
             publishedId(incoming).ifPresent(id -> MDC.put(MDC_KEY, id.toString()));
