@@ -46,6 +46,7 @@ public class MessageConsumer {
             store.recordReceived(message);
             return incoming.ack();
         } catch (RecordingFailedException unrecorded) {
+            // No cause is attached: RecordingFailedException keeps the driver's cause out of the logs on purpose (spec S7, S11).
             LOG.errorf("Message not recorded, rejected to dead-letter queue: %s", unrecorded.getMessage());
             return incoming.nack(unrecorded);
         } catch (InvalidMessageException unusable) {

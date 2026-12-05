@@ -69,7 +69,7 @@ Docker must be running for Dev Services and integration tests. Only JDK 17+ is n
   - **What failed**: the operation in glossary terms ("publish Submission to exchange", "record Message", "deliver to Subscriber, Attempt 2 of 3"), not the exception class name.
   - **Context**: identifiers and inputs that locate the failure (`messageId` via MDC, Attempt number, exchange/queue/collection name, target URL host, elapsed time or timeout). Masked values only; never a raw phone number or Message text.
   - **Outcome**: what the code does next (retrying, rejecting to dead-letter queue, returning 502, ignoring because X). A deliberate silent catch states why ignoring is safe.
-  - **Cause**: pass the exception as the last argument so the stack trace and cause chain are kept. Never log only `e.getMessage()`.
+  - **Cause**: when a failure has an underlying cause, pass the exception as the last argument so the stack trace and cause chain are kept. Never log only `e.getMessage()`. A rejection of input (a domain validation that has no underlying cause) logs its reason alone, with no throwable.
   - **Level**: `ERROR` when the operation fails for good or needs a human; `WARN` for expected, recoverable failures (retry scheduled, Subscriber unavailable); never `INFO`/`DEBUG` for a caught failure.
   - **Once per failure**: log where the context is richest. A catch does not log again when the failure is already logged at a deeper catch, or when the boundary that handles it (exception mapper, failure handler, consumer, resource) logs it with its outcome. Say so in a one-line comment at the catch.
 

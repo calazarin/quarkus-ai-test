@@ -66,12 +66,9 @@ public class QueueReadiness implements HealthCheck {
         try (Connection connection = broker.newConnection("queue-readiness");
                 Channel channel = connection.createChannel()) {
             return channel.queueDeclarePassive(queue).getConsumerCount() > 0;
-        } catch (IOException | TimeoutException unreachable) {
-            LOG.warnf(unreachable, "Not ready: broker %s unreachable, queue %s not checked", brokerAddress, queue);
-            return false;
-        } catch (ShutdownSignalException missing) {
-            // A missing queue closes the channel; topology is declared by the channel once it starts.
-            LOG.warnf(missing, "Not ready: queue %s not declared on broker %s yet", queue, brokerAddress);
+        } catch (IOException | TimeoutException | ShutdownSignalException unavailable) {
+            // Covers an unreachable broker and a missing queue alike: the client reports both as IOException or ShutdownSignalException.
+            LOG.warnf(unavailable, "Not ready: queue %s not checked on broker %s", queue, brokerAddress);
             return false;
         }
     }

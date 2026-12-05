@@ -38,7 +38,7 @@ public class UnreadableBodyInterceptor implements ReaderInterceptor {
             if (failure.getCause() instanceof JsonProcessingException) {
                 throw unreadableBody();
             }
-            // Logged by status only: its message may quote the body, which can hold a Message text.
+            // Logged by status only: this failure and its cause can quote the body, which holds Message texts.
             LOG.warnf("Submission body not read: HTTP %d", failure.getResponse().getStatus());
             throw failure;
         }

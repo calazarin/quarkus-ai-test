@@ -54,7 +54,7 @@ public class MessagePublisher {
         } catch (RuntimeException failure) {
             // Also thrown at once when unconfirmed publishes have filled the emitter's buffer.
             // The cause is what tells a broker outage from a defect.
-            LOG.warnf(failure, "Publish failed: no broker confirm within %d ms; answering 503", confirmTimeout.toMillis());
+            LOG.warnf(failure, "Publish failed: no broker confirm (timeout %d ms or emitter buffer full)", confirmTimeout.toMillis());
             throw new UnconfirmedPublishException(failure);
         }
         LOG.info("Publish confirmed");
