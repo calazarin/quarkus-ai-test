@@ -44,7 +44,7 @@ class UnreachableBrokerTest {
             post(VALID).statusCode(503);
 
             assertThat(log.fromService()).singleElement().satisfies(line -> {
-                assertThat(line.getFormattedMessage()).isEqualTo("Publish failed");
+                assertThat(line.getFormattedMessage()).isEqualTo("Publish failed: no broker confirm within 200 ms; answering 503");
                 assertThat(line.getLevel().getName()).isEqualTo("WARN");
                 assertThat(line.getMdc("messageId")).isNotNull();
                 assertThat(line.getThrown()).isNotNull();

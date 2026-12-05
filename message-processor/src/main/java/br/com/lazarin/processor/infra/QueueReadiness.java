@@ -11,6 +11,7 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.eclipse.microprofile.health.HealthCheck;
 import org.eclipse.microprofile.health.HealthCheckResponse;
 import org.eclipse.microprofile.health.Readiness;
+import org.jboss.logging.Logger;
 
 /**
  * Keeps the Processor unready until its queue exists and has a consumer. What
@@ -29,7 +30,10 @@ public class QueueReadiness implements HealthCheck {
     private static final String NAME = "message queue consumed";
     private static final int TIMEOUT_MILLIS = 2000;
 
+    private static final Logger LOG = Logger.getLogger(QueueReadiness.class);
+
     private final String queue;
+    private final String brokerAddress;
     private final ConnectionFactory broker = new ConnectionFactory();
     private volatile boolean consumed;
 
@@ -41,6 +45,7 @@ public class QueueReadiness implements HealthCheck {
             @ConfigProperty(name = "rabbitmq-username", defaultValue = "guest") String username,
             @ConfigProperty(name = "rabbitmq-password", defaultValue = "guest") String password) {
         this.queue = queue;
+        this.brokerAddress = host + ":" + port;
         broker.setHost(host);
         broker.setPort(port);
         broker.setUsername(username);
@@ -61,8 +66,12 @@ public class QueueReadiness implements HealthCheck {
         try (Connection connection = broker.newConnection("queue-readiness");
                 Channel channel = connection.createChannel()) {
             return channel.queueDeclarePassive(queue).getConsumerCount() > 0;
-        } catch (IOException | TimeoutException | ShutdownSignalException notYet) {
-            // Unreachable broker, or missing queue (which also closes the channel).
+        } catch (IOException | TimeoutException unreachable) {
+            LOG.warnf(unreachable, "Not ready: broker %s unreachable, queue %s not checked", brokerAddress, queue);
+            return false;
+        } catch (ShutdownSignalException missing) {
+            // A missing queue closes the channel; topology is declared by the channel once it starts.
+            LOG.warnf(missing, "Not ready: queue %s not declared on broker %s yet", queue, brokerAddress);
             return false;
         }
     }

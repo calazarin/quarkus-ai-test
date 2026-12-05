@@ -46,12 +46,12 @@ public class MessageConsumer {
             store.recordReceived(message);
             return incoming.ack();
         } catch (RecordingFailedException unrecorded) {
-            LOG.errorf("Message not recorded: %s", unrecorded.getMessage());
+            LOG.errorf("Message not recorded, rejected to dead-letter queue: %s", unrecorded.getMessage());
             return incoming.nack(unrecorded);
         } catch (InvalidMessageException unusable) {
             // The body cannot be trusted for an id; the AMQP property (spec S5) still can name the Message.
             publishedId(incoming).ifPresent(id -> MDC.put(MDC_KEY, id.toString()));
-            LOG.errorf("Message rejected: %s", unusable.getMessage());
+            LOG.errorf("Message rejected to dead-letter queue: %s", unusable.getMessage());
             // Rejected while the MDC is set: the connector logs a line of its own here.
             return incoming.nack(unusable);
         } finally {

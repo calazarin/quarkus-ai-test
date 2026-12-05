@@ -71,7 +71,7 @@ Docker must be running for Dev Services and integration tests. Only JDK 17+ is n
   - **Outcome**: what the code does next (retrying, rejecting to dead-letter queue, returning 502, ignoring because X). A deliberate silent catch states why ignoring is safe.
   - **Cause**: pass the exception as the last argument so the stack trace and cause chain are kept. Never log only `e.getMessage()`.
   - **Level**: `ERROR` when the operation fails for good or needs a human; `WARN` for expected, recoverable failures (retry scheduled, Subscriber unavailable); never `INFO`/`DEBUG` for a caught failure.
-  - **Once per failure**: log where the context is richest, then rethrow to the service's single exception mapper / failure handler without logging again.
+  - **Once per failure**: log where the context is richest. A catch does not log again when the failure is already logged at a deeper catch, or when the boundary that handles it (exception mapper, failure handler, consumer, resource) logs it with its outcome. Say so in a one-line comment at the catch.
 
   Example: `log.errorf(e, "Could not deliver Message to Subscriber (Attempt %d of %d, timeout %s); scheduling retry", attempt, max, timeout)`
 - **Tests**: every item ships with the tests listed in its spec section. See "What 'tests' means" below.

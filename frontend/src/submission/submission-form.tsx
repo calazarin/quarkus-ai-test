@@ -21,7 +21,9 @@ const APPEARANCE: Record<keyof Draft, Appearance> = {
 async function submitKeepingInput(previous: FormState | null, form: FormData): Promise<FormState> {
   try {
     return await submitMessage(previous, form);
-  } catch {
+  } catch (failure) {
+    // The name only: the message is free text and may echo input.
+    console.error(`Submission failed: Server Action threw ${failure instanceof Error ? failure.name : "unknown"}`);
     return { outcome: { status: "unavailable" }, draft: readDraft(form) };
   }
 }
@@ -118,8 +120,9 @@ function Accepted({ messageId }: { messageId: string }) {
     try {
       await navigator.clipboard.writeText(messageId);
       setCopyLabel("Copied");
-    } catch {
+    } catch (failure) {
       // No clipboard outside a secure context, or permission denied; the ID stays selectable.
+      console.warn(`Copy failed: clipboard unavailable (${failure instanceof Error ? failure.name : "unknown"})`);
       setCopyLabel("Copy failed");
     }
   }
