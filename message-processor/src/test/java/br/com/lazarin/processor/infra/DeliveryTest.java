@@ -196,16 +196,11 @@ class DeliveryTest {
             awaitStatus(FAILED);
             Await.until("the outcome line for " + id, () -> !ownLines(log).isEmpty());
 
-            assertThat(ownLines(log)).filteredOn(record -> record.getLevel().equals(Level.SEVERE)).singleElement().satisfies(record -> {
-                assertThat(record.getFormattedMessage()).startsWith("Could not deliver Message to Subscriber after 1 Attempt(s)");
-            });
+            assertThat(ownLines(log)).filteredOn(record -> record.getLevel().equals(Level.SEVERE)).singleElement()
+                    .satisfies(record -> assertThat(record.getFormattedMessage())
+                            .startsWith("Could not deliver Message to Subscriber after 1 Attempt(s)"));
             log.assertNeverShows("+5511999998888", "+5521988887777", "Olá");
         }
-    }
-
-    /** The records this test's Message put in the MDC, whatever logger published them. */
-    private List<ExtLogRecord> ownLines(CapturedLog log) {
-        return log.records().stream().filter(record -> id.equals(record.getMdc("messageId"))).toList();
     }
 
     @Test
@@ -239,6 +234,11 @@ class DeliveryTest {
         } finally {
             refuseWrites(new Document());
         }
+    }
+
+    /** The records this test's Message put in the MDC, whatever logger published them. */
+    private List<ExtLogRecord> ownLines(CapturedLog log) {
+        return log.records().stream().filter(record -> id.equals(record.getMdc("messageId"))).toList();
     }
 
     /** Answers this test's Message with the given response, ahead of the accept-all stub. */

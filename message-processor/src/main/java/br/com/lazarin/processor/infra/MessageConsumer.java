@@ -51,8 +51,8 @@ public class MessageConsumer {
         try {
             message = MessageBody.parse(incoming.getPayload());
         } catch (InvalidMessageException unusable) {
-            // The body cannot be trusted for an id; the AMQP property (spec S5) still can name the Message.
-            try (MessageIdScope ignored = MessageIdScope.of(publishedId(incoming).map(UUID::toString).orElse(null))) {
+            // The body cannot be trusted for an id; the AMQP property (spec S5) still can name the Message, when it does.
+            try (MessageIdScope ignored = MessageIdScope.of(publishedId(incoming).map(UUID::toString).orElse(""))) {
                 LOG.errorf("Message rejected to dead-letter queue: %s", unusable.getMessage());
                 // Rejected while the scope is open: the connector logs a line of its own here.
                 return incoming.nack(unusable);
@@ -82,10 +82,9 @@ public class MessageConsumer {
             Message message,
             DeliveryOutcome outcome,
             org.eclipse.microprofile.reactive.messaging.Message<byte[]> incoming) {
-        String messageId = message.messageId().toString();
         return CompletableFuture.runAsync(() -> recordOutcome(message, outcome), Infrastructure.getDefaultWorkerPool())
                 .handle((ignored, failure) -> {
-                    try (MessageIdScope scope = MessageIdScope.of(messageId)) {
+                    try (MessageIdScope ignoredScope = MessageIdScope.of(message.messageId().toString())) {
                         if (failure != null) {
                             // Rejected, not requeued (ADR-0001). The DLQ keeps it for a redrive, which may deliver it again: at-least-once allows that.
                             return incoming.nack(failure instanceof CompletionException && failure.getCause() != null
@@ -106,7 +105,6 @@ public class MessageConsumer {
      */
     private void recordOutcome(Message message, DeliveryOutcome outcome) {
         UUID id = message.messageId();
-        String status = outcome.delivered() ? "DELIVERED" : "FAILED";
         try (MessageIdScope ignored = MessageIdScope.of(id.toString())) {
             try {
                 if (outcome.delivered()) {
@@ -119,7 +117,8 @@ public class MessageConsumer {
                     store.markFailed(id, outcome.attempts());
                 }
             } catch (RecordingFailedException unrecorded) {
-                LOG.errorf("Could not store Message status %s, rejecting it to dead-letter queue: %s", status, unrecorded.getMessage());
+                LOG.errorf("Could not store Message status %s, rejecting it to dead-letter queue: %s",
+                        outcome.delivered() ? "DELIVERED" : "FAILED", unrecorded.getMessage());
                 throw unrecorded;
             }
         }
