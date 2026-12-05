@@ -59,7 +59,7 @@ final class MessageBody {
                 return json;
             }
         } catch (IOException malformed) {
-            // Bad JSON or bad encoding. Dropped on purpose: parser messages quote the body.
+            // Bad JSON or bad encoding. Dropped on purpose: parser messages quote the body; the caller logs the rejection without it.
         }
         throw new InvalidMessageException("body is not a JSON object");
     }

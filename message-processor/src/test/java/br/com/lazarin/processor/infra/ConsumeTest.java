@@ -105,11 +105,13 @@ class ConsumeTest {
     }
 
     @Test
-    void logsReceiptWithTheMessageId() throws Exception {
+    void logsReceiptWithTheMessageIdAndMaskedPhones() throws Exception {
         broker.publish("messages", MESSAGE_ID, VALID);
 
         Await.until("a receipt line", () -> consumerLog.records().stream()
-                .anyMatch(record -> record.getFormattedMessage().equals("Message received")
+                .anyMatch(record -> record.getFormattedMessage().equals(
+                                "Message received (source +55119****8888, destination +55219****7777)")
                         && MESSAGE_ID.equals(record.getMdc("messageId"))));
+        consumerLog.assertNeverShows("+5511999998888", "+5521988887777");
     }
 }

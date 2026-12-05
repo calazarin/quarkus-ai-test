@@ -2,6 +2,7 @@ package br.com.lazarin.processor.infra;
 
 import br.com.lazarin.processor.domain.InvalidMessageException;
 import br.com.lazarin.processor.domain.Message;
+import br.com.lazarin.processor.domain.PhoneMask;
 import io.smallrye.mutiny.infrastructure.Infrastructure;
 import io.smallrye.reactive.messaging.annotations.Blocking;
 import io.smallrye.reactive.messaging.rabbitmq.IncomingRabbitMQMetadata;
@@ -14,7 +15,6 @@ import java.util.concurrent.CompletionStage;
 import java.util.function.Function;
 import org.eclipse.microprofile.reactive.messaging.Incoming;
 import org.jboss.logging.Logger;
-import org.jboss.logging.MDC;
 
 /**
  * Takes Messages off the broker (spec S6). Queue, topology, prefetch and
@@ -29,13 +29,12 @@ import org.jboss.logging.MDC;
  * <p>Messages are handled as the prefetch allows, in no particular order. This
  * method only parses and records; Delivery, with its backoff, continues without
  * holding a worker thread, so a Message waiting to retry does not hold up the
- * others.
+ * others. Every step logs under its own {@link MessageIdScope}.
  */
 @ApplicationScoped
 public class MessageConsumer {
 
     private static final Logger LOG = Logger.getLogger(MessageConsumer.class);
-    private static final String MDC_KEY = "messageId";
 
     private final MessageStore store;
     private final SubscriberClient subscriber;
@@ -51,21 +50,24 @@ public class MessageConsumer {
         Message message;
         try {
             message = MessageBody.parse(incoming.getPayload());
-            MDC.put(MDC_KEY, message.messageId().toString());
-            LOG.info("Message received");
-            store.recordReceived(message);
-        } catch (RecordingFailedException unrecorded) {
-            // No cause is attached: RecordingFailedException keeps the driver's cause out of the logs on purpose (spec S7, S11).
-            LOG.errorf("Message not recorded, rejected to dead-letter queue: %s", unrecorded.getMessage());
-            return incoming.nack(unrecorded);
         } catch (InvalidMessageException unusable) {
             // The body cannot be trusted for an id; the AMQP property (spec S5) still can name the Message.
-            publishedId(incoming).ifPresent(id -> MDC.put(MDC_KEY, id.toString()));
-            LOG.errorf("Message rejected to dead-letter queue: %s", unusable.getMessage());
-            // Rejected while the MDC is set: the connector logs a line of its own here.
-            return incoming.nack(unusable);
-        } finally {
-            MDC.remove(MDC_KEY);
+            try (MessageIdScope ignored = MessageIdScope.of(publishedId(incoming).map(UUID::toString).orElse(null))) {
+                LOG.errorf("Message rejected to dead-letter queue: %s", unusable.getMessage());
+                // Rejected while the scope is open: the connector logs a line of its own here.
+                return incoming.nack(unusable);
+            }
+        }
+        try (MessageIdScope ignored = MessageIdScope.of(message.messageId().toString())) {
+            LOG.infof("Message received (source %s, destination %s)",
+                    PhoneMask.mask(message.source()), PhoneMask.mask(message.destination()));
+            try {
+                store.recordReceived(message);
+            } catch (RecordingFailedException unrecorded) {
+                // No cause is attached: RecordingFailedException keeps the driver's cause out of the logs on purpose (spec S7, S11).
+                LOG.errorf("Message not recorded, rejected to dead-letter queue: %s", unrecorded.getMessage());
+                return incoming.nack(unrecorded);
+            }
         }
         return subscriber.deliver(message).thenCompose(outcome -> settle(message, outcome, incoming));
     }
@@ -80,15 +82,18 @@ public class MessageConsumer {
             Message message,
             DeliveryOutcome outcome,
             org.eclipse.microprofile.reactive.messaging.Message<byte[]> incoming) {
+        String messageId = message.messageId().toString();
         return CompletableFuture.runAsync(() -> recordOutcome(message, outcome), Infrastructure.getDefaultWorkerPool())
                 .handle((ignored, failure) -> {
-                    if (failure != null) {
-                        // Rejected, not requeued (ADR-0001). The DLQ keeps it for a redrive, which may deliver it again: at-least-once allows that.
-                        return incoming.nack(failure instanceof CompletionException && failure.getCause() != null
-                                ? failure.getCause()
-                                : failure);
+                    try (MessageIdScope scope = MessageIdScope.of(messageId)) {
+                        if (failure != null) {
+                            // Rejected, not requeued (ADR-0001). The DLQ keeps it for a redrive, which may deliver it again: at-least-once allows that.
+                            return incoming.nack(failure instanceof CompletionException && failure.getCause() != null
+                                    ? failure.getCause()
+                                    : failure);
+                        }
+                        return outcome.delivered() ? incoming.ack() : incoming.nack(outcome.failure());
                     }
-                    return outcome.delivered() ? incoming.ack() : incoming.nack(outcome.failure());
                 })
                 .thenCompose(Function.identity());
     }
@@ -106,7 +111,7 @@ public class MessageConsumer {
             try {
                 if (outcome.delivered()) {
                     store.markDelivered(id, outcome.attempts());
-                    LOG.info("Message delivered");
+                    LOG.infof("Message delivered to Subscriber after %d Attempt(s)", outcome.attempts());
                 } else {
                     LOG.errorf(outcome.failure(),
                             "Could not deliver Message to Subscriber after %d Attempt(s); marking it FAILED and rejecting it to dead-letter queue",

@@ -64,8 +64,12 @@ class SubscriberTransport {
         }
         int status = response.getStatus();
         response.close();
-        if (AttemptOutcome.ofStatus(status) == AttemptOutcome.RETRY) {
-            throw attemptFailed(attempt, "Subscriber answered HTTP " + status, null);
+        switch (AttemptOutcome.ofStatus(status)) {
+            case RETRY -> throw attemptFailed(attempt, "Subscriber answered HTTP " + status, null);
+            case DELIVERED -> LOG.infof("Attempt %d of %d: Subscriber accepted Message (HTTP %d)", attempt, maxAttempts, status);
+            // Abandoned Attempts are logged once, by the caller, with the outcome of the whole Delivery.
+            case ABANDON -> {
+            }
         }
         return status;
     }
