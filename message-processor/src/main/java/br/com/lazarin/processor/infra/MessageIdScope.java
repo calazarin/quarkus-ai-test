@@ -13,9 +13,12 @@ final class MessageIdScope implements AutoCloseable {
     private static final String KEY = "messageId";
 
     private MessageIdScope(String messageId) {
-        MDC.put(KEY, messageId);
+        if (messageId != null) {
+            MDC.put(KEY, messageId);
+        }
     }
 
+    /** A scope for this Message ID; {@code null} when none is known, so the key is left absent. */
     static MessageIdScope of(String messageId) {
         return new MessageIdScope(messageId);
     }

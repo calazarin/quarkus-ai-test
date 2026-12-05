@@ -52,7 +52,7 @@ public class MessageConsumer {
             message = MessageBody.parse(incoming.getPayload());
         } catch (InvalidMessageException unusable) {
             // The body cannot be trusted for an id; the AMQP property (spec S5) still can name the Message, when it does.
-            try (MessageIdScope ignored = MessageIdScope.of(publishedId(incoming).map(UUID::toString).orElse(""))) {
+            try (MessageIdScope ignored = MessageIdScope.of(publishedId(incoming).map(UUID::toString).orElse(null))) {
                 LOG.errorf("Message rejected to dead-letter queue: %s", unusable.getMessage());
                 // Rejected while the scope is open: the connector logs a line of its own here.
                 return incoming.nack(unusable);
@@ -112,7 +112,7 @@ public class MessageConsumer {
                     LOG.infof("Message delivered to Subscriber after %d Attempt(s)", outcome.attempts());
                 } else {
                     LOG.errorf(outcome.failure(),
-                            "Could not deliver Message to Subscriber after %d Attempt(s); marking it FAILED and rejecting it to dead-letter queue",
+                            "Could not deliver Message to Subscriber after %d Attempt(s); recording it as FAILED and rejecting it to dead-letter queue",
                             outcome.attempts());
                     store.markFailed(id, outcome.attempts());
                 }

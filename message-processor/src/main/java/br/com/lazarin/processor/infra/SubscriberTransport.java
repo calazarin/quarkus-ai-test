@@ -60,7 +60,7 @@ class SubscriberTransport {
 
     private int answer(int attempt, Response response, Throwable failure) {
         if (failure != null) {
-            throw attemptFailed(attempt, "Subscriber not reachable or did not answer in time", failure);
+            throw attemptFailed(attempt, "Subscriber not reachable or did not answer within " + timeoutMillis + " ms", failure);
         }
         int status = response.getStatus();
         response.close();
@@ -78,8 +78,8 @@ class SubscriberTransport {
     /** Logs the Attempt only when another one follows: the final failure is logged by the caller. */
     private DeliveryFailedException attemptFailed(int attempt, String reason, Throwable cause) {
         if (attempt < maxAttempts) {
-            LOG.warnf(cause, "Could not deliver Message to Subscriber (Attempt %d of %d, timeout %d ms): %s; scheduling retry",
-                    attempt, maxAttempts, timeoutMillis, reason);
+            LOG.warnf(cause, "Could not deliver Message to Subscriber (Attempt %d of %d): %s; scheduling retry",
+                    attempt, maxAttempts, reason);
         }
         return new DeliveryFailedException(reason, cause);
     }

@@ -194,7 +194,8 @@ class DeliveryTest {
         try (CapturedLog log = new CapturedLog("br.com.lazarin.processor")) {
             broker.publish("messages", id, body);
             awaitStatus(FAILED);
-            Await.until("the outcome line for " + id, () -> !ownLines(log).isEmpty());
+            Await.until("the ERROR line for " + id, () -> ownLines(log).stream()
+                    .anyMatch(record -> record.getLevel().equals(Level.SEVERE)));
 
             assertThat(ownLines(log)).filteredOn(record -> record.getLevel().equals(Level.SEVERE)).singleElement()
                     .satisfies(record -> assertThat(record.getFormattedMessage())
