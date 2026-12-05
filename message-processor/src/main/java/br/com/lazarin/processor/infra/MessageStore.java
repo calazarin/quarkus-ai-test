@@ -7,6 +7,8 @@ import com.mongodb.client.MongoCollection;
 import com.mongodb.client.model.Filters;
 import com.mongodb.client.model.Indexes;
 import com.mongodb.client.model.UpdateOptions;
+import com.mongodb.client.model.Updates;
+import com.mongodb.client.result.UpdateResult;
 import io.quarkus.runtime.StartupEvent;
 import jakarta.annotation.Priority;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -14,6 +16,7 @@ import jakarta.enterprise.event.Observes;
 import jakarta.interceptor.Interceptor;
 import java.time.Instant;
 import java.util.Date;
+import java.util.UUID;
 import org.bson.Document;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
@@ -52,6 +55,53 @@ class MessageStore {
                     new UpdateOptions().upsert(true));
         } catch (RuntimeException failure) {
             // Anything escaping the consumer would stop consumption, and nothing it says may reach a log.
+            throw new RecordingFailedException(failure);
+        }
+    }
+
+    /**
+     * Records a Delivery that succeeded: the Message becomes
+     * {@link MessageStatus#DELIVERED}, with the Attempts of this Delivery added
+     * to its count.
+     *
+     * @throws RecordingFailedException if MongoDB did not confirm the update, or
+     *         no document of this Message exists
+     */
+    void markDelivered(UUID messageId, int attempts) {
+        UpdateResult result;
+        try {
+            result = messages.updateOne(
+                    Filters.eq("_id", messageId.toString()),
+                    Updates.combine(
+                            Updates.set("status", MessageStatus.DELIVERED.name()),
+                            Updates.set("deliveredAt", Date.from(Instant.now())),
+                            Updates.inc("attempts", attempts)));
+        } catch (RuntimeException failure) {
+            throw new RecordingFailedException(failure);
+        }
+        if (result.getMatchedCount() == 0) {
+            throw new RecordingFailedException("no recorded document to mark DELIVERED");
+        }
+    }
+
+    /**
+     * Records a Delivery that was abandoned: the Message becomes
+     * {@link MessageStatus#FAILED}, with the Attempts of this Delivery added to
+     * its count. A Message already DELIVERED stays so: another copy of it
+     * reached the Subscriber, and the Subscriber has it.
+     *
+     * @throws RecordingFailedException if MongoDB did not confirm the update
+     */
+    void markFailed(UUID messageId, int attempts) {
+        try {
+            messages.updateOne(
+                    Filters.and(
+                            Filters.eq("_id", messageId.toString()),
+                            Filters.ne("status", MessageStatus.DELIVERED.name())),
+                    Updates.combine(
+                            Updates.set("status", MessageStatus.FAILED.name()),
+                            Updates.inc("attempts", attempts)));
+        } catch (RuntimeException failure) {
             throw new RecordingFailedException(failure);
         }
     }

@@ -13,7 +13,12 @@ final class Await {
 
     /** Returns as soon as {@code met} answers true; fails if it does not within 10 seconds. */
     static void until(String expectation, BooleanSupplier met) {
-        long deadline = System.nanoTime() + Duration.ofSeconds(10).toNanos();
+        until(expectation, Duration.ofSeconds(10), met);
+    }
+
+    /** Returns as soon as {@code met} answers true; fails if it does not within {@code within}. */
+    static void until(String expectation, Duration within, BooleanSupplier met) {
+        long deadline = System.nanoTime() + within.toNanos();
         boolean done = met.getAsBoolean();
         while (!done && System.nanoTime() < deadline) {
             try {

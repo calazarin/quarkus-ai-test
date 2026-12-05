@@ -56,22 +56,26 @@ class RecordingTest {
     }
 
     @Test
-    void recordsAMessageAsReceived() throws Exception {
+    void recordsAMessageAndDeliversIt() throws Exception {
+        // The Subscriber accepts every Message here (accept-all stub), so the record ends as DELIVERED, with one Attempt.
         Instant before = Instant.now().truncatedTo(ChronoUnit.MILLIS);
 
         broker.publish("messages", id, body);
-        Document document = recorded(id);
+        Await.until("status DELIVERED for " + id, () -> "DELIVERED".equals(status(id)));
+        Document document = find(id);
 
         assertThat(document.getDate("receivedAt").toInstant()).isBetween(before, Instant.now());
+        assertThat(document.getDate("deliveredAt").toInstant()).isBetween(before, Instant.now());
         document.remove("receivedAt");
+        document.remove("deliveredAt");
         assertThat(document).isEqualTo(new Document("_id", id)
                 .append("source", "+5511999998888")
                 .append("destination", "+5521988887777")
                 .append("originalText", "Olá")
                 .append("translatedText", "Hello")
                 .append("submittedAt", Date.from(Instant.parse("2026-12-01T12:00:00.120Z")))
-                .append("status", "RECEIVED")
-                .append("attempts", 0));
+                .append("status", "DELIVERED")
+                .append("attempts", 1));
     }
 
     @Test
@@ -158,6 +162,11 @@ class RecordingTest {
 
     private Document find(String messageId) {
         return messages.find(Filters.eq("_id", messageId)).first();
+    }
+
+    private String status(String messageId) {
+        Document document = find(messageId);
+        return document == null ? null : document.getString("status");
     }
 
     /** Makes every write fail whose document does not match; an empty filter accepts all again. */

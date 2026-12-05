@@ -91,6 +91,7 @@ services:
     environment:
       <<: *rabbitmq-client
       QUARKUS_MONGODB_CONNECTION_STRING: mongodb://mongodb:27017
+      QUARKUS_REST_CLIENT_SUBSCRIBER_URL: http://subscriber-service:8082
     depends_on:
       rabbitmq:
         condition: service_healthy

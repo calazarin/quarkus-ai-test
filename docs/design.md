@@ -54,7 +54,7 @@ sequenceDiagram
   P->>S: POST /api/messages (attempt 1)
   S->>S: build CloudEvent, log it
   S-->>P: 202
-  P->>DB: status=DELIVERED, deliveredAt, attempts=1
+  P->>DB: status=DELIVERED, deliveredAt, attempts += 1
   P->>MQ: ack
 ```
 
@@ -72,9 +72,8 @@ sequenceDiagram
   loop up to 4 attempts (5xx / timeout), backoff 1s, 2s, 4s + jitter
     P->>S: POST /api/messages
     S-->>P: 503 or timeout (2s)
-    P->>DB: attempts++
   end
-  P->>DB: status=FAILED
+  P->>DB: status=FAILED, attempts += 4
   P->>MQ: reject (requeue=false)
   MQ->>MQ: route via messages.dlx to messages.dlq
 ```
