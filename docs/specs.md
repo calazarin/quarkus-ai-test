@@ -79,22 +79,26 @@ For each message:
 1. Parse the body. If it is unparseable or fails the S1 invariants: log at ERROR, then reject. It goes to the DLQ without being recorded. The log line never quotes the body; its `messageId` is the AMQP `message_id` property when that is a UUID, and empty otherwise.
 2. Upsert into MongoDB (S7). Insert with `status=RECEIVED`, `attempts=0`, `receivedAt=now`. If the document already exists, leave the fields untouched. If the Message cannot be stored (such as an instant beyond what a BSON date holds) or MongoDB does not confirm the write: log at ERROR, then reject. The Message goes to the DLQ for manual redrive; it is not requeued, since ADR-0001 rejects requeue loops. So during a MongoDB outage longer than the waits below, consumed Messages are dead-lettered unrecorded. The log line and the rejection name the kind of failure and the MongoDB error code only, because the driver's report can quote the Message. The wait before giving up is bounded by `quarkus.mongodb.server-selection-timeout=30s` and `quarkus.mongodb.read-timeout=10s`. A write whose answer was lost may still have been applied.
 3. Deliver to the Subscriber (S8):
-   - Timeout `processor.delivery.timeout=2s`.
-   - `@Retry` with `maxRetries=3`, delay 1 s, exponential factor 2, jitter 200 ms.
-   - Retry on 5xx, timeouts and connection errors. Abort on 4xx.
-   - Each Attempt increments `attempts`.
-4. On 2xx: set `status=DELIVERED` and `deliveredAt=now`, then ack.
-5. On abort or exhausted retries: set `status=FAILED`, then reject (`requeue=false`).
+   - One Attempt waits at most `processor.delivery.timeout=2000` ms (milliseconds), for connect and for the answer.
+   - Retry: MicroProfile Fault Tolerance `@Retry` on the Attempt, 3 retries (`processor.delivery.max-retries=3`), backoff 1000 ms (`processor.delivery.backoff`), exponential factor 2 (`processor.delivery.backoff-factor`), jitter 200 ms (`processor.delivery.jitter`). The Fault Tolerance keys that apply them are in `application.properties`. The backoff is scheduled, not slept: a Message waiting to retry holds no worker thread.
+   - Retry on 5xx, timeouts and connection errors. A 4xx, or any answer that is neither 2xx nor 5xx, is final after one Attempt.
+   - Each Attempt is counted. The count is written with the final status (`attempts` incremented by the Attempts of this Delivery), not after every Attempt: a crash between Attempts loses that count, and the redelivery counts again.
+4. On 2xx: set `status=DELIVERED`, `deliveredAt=now` and add the Attempts to `attempts`; then ack. A redelivered copy of a Message already DELIVERED does the same.
+5. On abort or exhausted retries: set `status=FAILED` and add the Attempts to `attempts`, unless the Message is already DELIVERED (another copy reached the Subscriber, and it stays DELIVERED); then reject (`requeue=false`).
+6. A status that MongoDB does not confirm, or a DELIVERED update that matches no document, is logged at ERROR and the broker message is rejected. The Message goes to the DLQ with its status as it was (RECEIVED after a failed DELIVERED update). The Subscriber may already have it; at-least-once allows the duplicate that a redrive can then cause.
 
-Messages are handled off the event loop, concurrently up to the prefetch, in no particular order.
+Messages are handled concurrently up to the prefetch, in no particular order. Recording (step 2) runs on a worker thread; Delivery and its backoff continue without one, and the status updates run on the worker pool.
 
-All retry values are configurable, using Fault Tolerance config keys under `processor.delivery.*`. Callers never pass them. The Subscriber base URL is `quarkus.rest-client.subscriber.url`.
+The Subscriber base URL is `quarkus.rest-client.subscriber.url` (compose: `http://subscriber-service:8082`; tests: the WireMock Dev Service). The REST client does not throw on error statuses: every answer reaches the classification above.
 
 **Tests**: `@QuarkusTest` with RabbitMQ + Mongo Dev Services and WireMock for the Subscriber. Cases:
-- 202 gives DELIVERED, attempts=1, acked.
+- 202 gives DELIVERED, attempts=1, acked; the body is the S8 Message, without `translatedText` when absent.
 - 503 ×4 gives FAILED, attempts=4, message in DLQ.
-- 400 gives FAILED, attempts=1, DLQ.
+- 400 gives FAILED, attempts=1, DLQ, no retry.
+- A timeout, then 202 gives DELIVERED, attempts=2.
 - Redelivered duplicate gives 1 document.
+- A DELIVERED update that MongoDB refuses gives an ERROR with the messageId and no content, and the Message goes to the DLQ.
+- With one worker thread, a Message in backoff does not stop the next Message from being delivered.
 - Malformed body goes to the DLQ with no document.
 
 ## S7. MongoDB document

@@ -6,6 +6,9 @@ dependencies {
     implementation 'io.quarkus:quarkus-jackson'
     implementation 'io.quarkus:quarkus-messaging-rabbitmq'
     implementation 'io.quarkus:quarkus-mongodb-client'
+    implementation 'io.quarkus:quarkus-rest-client-jackson'
+    implementation 'io.quarkus:quarkus-smallrye-fault-tolerance'
+    testImplementation libs.quarkus.wiremock.test
 }
 
 // Dev Services broker topology, defined once for the services that share that broker.
