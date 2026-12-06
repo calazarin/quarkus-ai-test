@@ -173,7 +173,7 @@ Applied before the CloudEvent is logged, and only to requests that carry a usabl
 - Every service logs these events with `messageId` in the MDC:
   - Submission accepted or rejected (BFF). Accepted means published and confirmed; the line shows both numbers masked. A rejected Submission never became a Message, so its line has no `messageId`; it names the invalid fields only
   - publish confirmed or failed (BFF), a failure with its cause
-  - received, each Attempt with outcome, delivered, failed (Processor)
+  - received with source and destination masked, each Attempt with outcome, delivered, failed (Processor). An Attempt that is retried or accepted logs at WARN or INFO; a Delivery that is abandoned logs once at ERROR, with the Attempts and the failure
   - received, CloudEvent, injected failure (Subscriber)
 - Production mode: JSON console logs + OTel log export. Dev mode: human-readable console.
 - Phones are always masked in logs (S2). Texts are logged only inside the Subscriber CloudEvent.

@@ -25,9 +25,12 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.TimeoutException;
+import java.util.logging.Level;
 import org.bson.Document;
+import org.jboss.logmanager.ExtLogRecord;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -155,6 +158,53 @@ class DeliveryTest {
     }
 
     @Test
+    void logsEachAttemptWithItsOutcomeUnderTheMessageId() throws Exception {
+        wiremock.register(post(urlEqualTo(PATH)).withRequestBody(containing(id)).atPriority(1)
+                .inScenario("refused " + id)
+                .whenScenarioStateIs(Scenario.STARTED)
+                .willSetStateTo("accepted")
+                .willReturn(aResponse().withStatus(503)));
+        wiremock.register(post(urlEqualTo(PATH)).withRequestBody(containing(id)).atPriority(1)
+                .inScenario("refused " + id)
+                .whenScenarioStateIs("accepted")
+                .willReturn(aResponse().withStatus(202)));
+        try (CapturedLog log = new CapturedLog("br.com.lazarin.processor")) {
+            broker.publish("messages", id, body);
+            Await.until("the outcome line for " + id, () -> ownLines(log).stream()
+                    .anyMatch(record -> record.getFormattedMessage().startsWith("Message delivered")));
+
+            assertThat(ownLines(log)).anySatisfy(record -> {
+                assertThat(record.getLevel()).isEqualTo(Level.WARNING);
+                assertThat(record.getFormattedMessage()).startsWith("Could not deliver Message to Subscriber (Attempt 1 of 4")
+                        .contains("scheduling retry");
+            });
+            assertThat(ownLines(log)).anySatisfy(record -> {
+                assertThat(record.getLevel()).isEqualTo(Level.INFO);
+                assertThat(record.getFormattedMessage()).isEqualTo("Attempt 2 of 4: Subscriber accepted Message (HTTP 202)");
+            });
+            assertThat(ownLines(log)).anySatisfy(record ->
+                    assertThat(record.getFormattedMessage()).isEqualTo("Message delivered to Subscriber after 2 Attempt(s)"));
+            log.assertNeverShows("+5511999998888", "+5521988887777", "Olá");
+        }
+    }
+
+    @Test
+    void logsAnAbandonedDeliveryOnceAtErrorWithTheMessageId() throws Exception {
+        subscriberAnswers(aResponse().withStatus(400));
+        try (CapturedLog log = new CapturedLog("br.com.lazarin.processor")) {
+            broker.publish("messages", id, body);
+            awaitStatus(FAILED);
+            Await.until("the ERROR line for " + id, () -> ownLines(log).stream()
+                    .anyMatch(record -> record.getLevel().equals(Level.SEVERE)));
+
+            assertThat(ownLines(log)).filteredOn(record -> record.getLevel().equals(Level.SEVERE)).singleElement()
+                    .satisfies(record -> assertThat(record.getFormattedMessage())
+                            .startsWith("Could not deliver Message to Subscriber after 1 Attempt(s)"));
+            log.assertNeverShows("+5511999998888", "+5521988887777", "Olá");
+        }
+    }
+
+    @Test
     void acceptsEveryCopyOfAMessageAndRecordsOneDocument() throws Exception {
         subscriberAnswers(aResponse().withStatus(202));
 
@@ -185,6 +235,11 @@ class DeliveryTest {
         } finally {
             refuseWrites(new Document());
         }
+    }
+
+    /** The records this test's Message put in the MDC, whatever logger published them. */
+    private List<ExtLogRecord> ownLines(CapturedLog log) {
+        return log.records().stream().filter(record -> id.equals(record.getMdc("messageId"))).toList();
     }
 
     /** Answers this test's Message with the given response, ahead of the accept-all stub. */
