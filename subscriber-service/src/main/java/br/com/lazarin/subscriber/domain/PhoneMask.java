@@ -1,11 +1,14 @@
 package br.com.lazarin.subscriber.domain;
 
+import java.util.regex.Pattern;
+
 /**
  * The only form in which a phone number may leave this service in a log line
  * (spec S2, S11).
  */
 public final class PhoneMask {
 
+    private static final Pattern NORMALIZED = Pattern.compile("\\+55\\d{11}");
     private static final int NORMALIZED_LENGTH = 14;
     private static final int KEEP_START = 6;
     private static final int KEEP_END = 4;
@@ -27,7 +30,7 @@ public final class PhoneMask {
         if (phone == null) {
             return "";
         }
-        if (phone.length() != NORMALIZED_LENGTH || !phone.startsWith("+55")) {
+        if (!NORMALIZED.matcher(phone).matches()) {
             return "*".repeat(phone.length());
         }
         return phone.substring(0, KEEP_START)
