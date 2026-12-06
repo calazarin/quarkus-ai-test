@@ -69,7 +69,17 @@ public class MessageConsumer {
                 return incoming.nack(unrecorded);
             }
         }
-        return subscriber.deliver(message).thenCompose(outcome -> settle(message, outcome, incoming));
+        try (MessageIdScope ignored = MessageIdScope.of(message.messageId().toString())) {
+            CompletionStage<DeliveryOutcome> delivery;
+            try {
+                delivery = subscriber.deliver(message);
+            } catch (RuntimeException unstarted) {
+                // Delivery failed before any Attempt could be made: the status stays RECEIVED, and the Message is rejected to the dead-letter queue.
+                LOG.errorf(unstarted, "Could not start Delivery to Subscriber; status stays RECEIVED, rejecting Message to dead-letter queue");
+                return incoming.nack(unstarted);
+            }
+            return delivery.thenCompose(outcome -> settle(message, outcome, incoming));
+        }
     }
 
     /**
