@@ -69,7 +69,7 @@ public class MessageStatusResource {
     private static Optional<UUID> parse(String text) {
         try {
             UUID id = UUID.fromString(text);
-            return id.toString().equalsIgnoreCase(text) ? Optional.of(id) : Optional.empty();
+            return id.toString().equals(text) ? Optional.of(id) : Optional.empty();
         } catch (IllegalArgumentException notUuid) {
             return Optional.empty();
         }
