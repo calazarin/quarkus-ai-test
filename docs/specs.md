@@ -182,7 +182,7 @@ Applied before the CloudEvent is logged, and only to requests that carry a usabl
 ## S12. Observability
 
 - Extensions: `quarkus-opentelemetry`, `quarkus-micrometer-opentelemetry`; `quarkus-observability-devservices-lgtm` for dev and test only.
-- `quarkus.application.name` = service name. `quarkus.otel.logs.enabled=true`. OTLP endpoint `quarkus.otel.exporter.otlp.endpoint` (compose: `http://otel-collector:4317`).
+- `quarkus.application.name` = service name, in each service. `quarkus.otel.logs.enabled=true` and the OTLP endpoint `quarkus.otel.exporter.otlp.endpoint` (`%prod`: `http://otel-collector:4317`) are shared by all services, in `infra/quarkus-shared/META-INF/microprofile-config.properties`.
 - Trace propagation BFF → AMQP → Processor → Subscriber must give a single trace ID across all four spans.
 - Collector config `infra/otel-collector/config.yaml`: receivers `otlp`; exporters `elasticsearch` (logs), `prometheus` (metrics, scraped by Prometheus), `otlp/tempo` (traces).
 - Grafana: provisioned datasources (Prometheus, Tempo, with trace-to-logs links disabled for Elastic) and dashboards:
@@ -216,7 +216,7 @@ Applied before the CloudEvent is logged, and only to requests that carry a usabl
   - Infrastructure ports (RabbitMQ, MongoDB, later the observability UIs) are published on `127.0.0.1` only, so tools on the developer's machine can reach them but the network cannot. They are overridable via `infra/.env` (template: `infra/.env.example`, which lists every override).
   - Requires Docker Engine 25+ (health check `start_interval`).
   - Health checks on RabbitMQ, Mongo and Elasticsearch, with `depends_on: condition: service_healthy`.
-- Dev Services configured so `quarkusDev` needs no manual infra (RabbitMQ exchanges and queues pre-declared via `quarkus.rabbitmq.devservices.*`, defined once in `infra/rabbitmq/dev-services/` for the services that use the broker).
+- Dev Services configured so `quarkusDev` needs no manual infra (RabbitMQ exchanges and queues pre-declared via `quarkus.rabbitmq.devservices.*`, defined once in `infra/quarkus-shared/`, under `%dev,test`).
 - Ports: FE 3000, BFF 8080, Processor 8081 (internal only), Subscriber 8082 (internal only), RabbitMQ 5672/15672, Mongo 27017, Grafana 3001, Kibana 5601, Prometheus 9090, Elasticsearch 9200.
 
 ## S15. Testing

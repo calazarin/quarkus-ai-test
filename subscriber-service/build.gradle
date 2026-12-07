@@ -4,7 +4,6 @@ plugins {
 
 dependencies {
     implementation 'io.quarkus:quarkus-rest-jackson'
-    implementation 'io.quarkus:quarkus-logging-json'
     implementation libs.cloudevents.core
     implementation libs.cloudevents.json.jackson
 }

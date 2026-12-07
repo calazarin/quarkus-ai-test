@@ -25,10 +25,21 @@ dependencies {
     implementation enforcedPlatform(libs.findLibrary('quarkus-bom').get())
     implementation 'io.quarkus:quarkus-smallrye-health'
     implementation 'io.quarkus:quarkus-container-image-docker'
+    // Production logs are JSON on the console (spec S11); dev and test override that in shared config.
+    implementation 'io.quarkus:quarkus-logging-json'
+    // Traces, metrics and logs go to the OTel Collector; the LGTM Dev Services stand in for it in dev and test (spec S12).
+    implementation 'io.quarkus:quarkus-opentelemetry'
+    implementation 'io.quarkus:quarkus-micrometer-opentelemetry'
+    quarkusDev 'io.quarkus:quarkus-observability-devservices-lgtm'
+    testImplementation 'io.quarkus:quarkus-observability-devservices-lgtm'
     testImplementation 'io.quarkus:quarkus-junit'
     testImplementation 'io.rest-assured:rest-assured'
     testImplementation libs.findLibrary('assertj-core').get()
 }
+
+// Configuration every service shares (logging, OTel, Dev Services topology). It is a classpath
+// file at the MicroProfile ordinal (100), so each service's application.properties overrides it.
+sourceSets.main.resources.srcDir rootProject.file('infra/quarkus-shared')
 
 quarkus {
     quarkusBuildProperties.put('quarkus.container-image.group', 'message-delivery')
