@@ -10,6 +10,3 @@ dependencies {
     implementation 'io.quarkus:quarkus-smallrye-fault-tolerance'
     testImplementation libs.quarkus.wiremock.test
 }
-
-// Dev Services broker topology, defined once for the services that share that broker.
-sourceSets.main.resources.srcDir rootProject.file('infra/rabbitmq/dev-services')
