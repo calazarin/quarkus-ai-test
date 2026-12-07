@@ -1,7 +1,9 @@
 package br.com.lazarin.processor.infra;
 
 import br.com.lazarin.processor.domain.Message;
+import br.com.lazarin.processor.domain.MessageRecord;
 import br.com.lazarin.processor.domain.MessageStatus;
+import br.com.lazarin.processor.domain.StatusUnavailableException;
 import com.mongodb.client.MongoClient;
 import com.mongodb.client.MongoCollection;
 import com.mongodb.client.model.Filters;
@@ -16,6 +18,7 @@ import jakarta.enterprise.event.Observes;
 import jakarta.interceptor.Interceptor;
 import java.time.Instant;
 import java.util.Date;
+import java.util.Optional;
 import java.util.UUID;
 import org.bson.Document;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
@@ -29,7 +32,7 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
  * <p>Calls block, so they must not come from an event loop.
  */
 @ApplicationScoped
-class MessageStore {
+public class MessageStore {
 
     private static final String COLLECTION = "messages";
 
@@ -37,6 +40,21 @@ class MessageStore {
 
     MessageStore(MongoClient client, @ConfigProperty(name = "quarkus.mongodb.database") String database) {
         messages = client.getDatabase(database).getCollection(COLLECTION);
+    }
+
+    /**
+     * Reads the record of a Message, or empty when no document has its ID.
+     *
+     * @throws StatusUnavailableException if MongoDB did not answer the read
+     */
+    public Optional<MessageRecord> find(UUID messageId) {
+        Document document;
+        try {
+            document = messages.find(Filters.eq("_id", messageId.toString())).first();
+        } catch (RuntimeException failure) {
+            throw new StatusUnavailableException(messageId, failure);
+        }
+        return Optional.ofNullable(document).map(MessageStore::toRecord);
     }
 
     /**
@@ -104,6 +122,18 @@ class MessageStore {
         } catch (RuntimeException failure) {
             throw new RecordingFailedException(failure);
         }
+    }
+
+    private static MessageRecord toRecord(Document document) {
+        Date deliveredAt = document.getDate("deliveredAt");
+        return new MessageRecord(
+                UUID.fromString(document.getString("_id")),
+                MessageStatus.valueOf(document.getString("status")),
+                // $inc keeps the stored numeric type (int32 or int64), so read the count as any number.
+                document.get("attempts", Number.class).intValue(),
+                document.getDate("submittedAt").toInstant(),
+                document.getDate("receivedAt").toInstant(),
+                deliveredAt == null ? null : deliveredAt.toInstant());
     }
 
     private static Document onFirstReceipt(Message message) {

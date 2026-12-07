@@ -134,7 +134,7 @@ graph LR
 
 | ID | Item | Status | Depends on | Blocks | Spec | Notes |
 |---|---|---|---|---|---|---|
-| L.1 | Message status query endpoint | todo | M2.5 | — | — | |
+| L.1 | Message status query endpoint | done | M2.5 | — | [S16](specs.md#s16-message-status-query-processor) | Served by the Processor (`GET /api/messages/{messageId}`, port 8081), which owns MongoDB; the Processor has no published port in compose, so only services on the compose network reach it. Follow-ups: the BFF does not proxy it yet, and the front end does not show it (M4.4 reads the Message ID only). The 503 path is tested through the exception mapper, not with MongoDB actually down. |
 | L.2 | DLQ redrive tool | todo | M2.6 | — | — | The DLQ also holds Messages that were never recorded: unusable bodies, and every Message consumed during a MongoDB outage longer than the waits of S6, which drains the queue into the DLQ. Consider pausing consumption or retrying while MongoDB is unavailable (needs a spec change). |
 | L.3 | Delayed-queue retry (supersede in-process backoff, new ADR) | todo | M2.6 | — | — | |
 | L.4 | Native images | todo | M4.5 | — | — | |
