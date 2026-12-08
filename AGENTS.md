@@ -50,7 +50,7 @@ Package layout per Quarkus service: `br.com.lazarin.<service>.{api,domain,infra}
 (cd frontend && npm install && npm run dev)        # front end dev on :3000
 (cd frontend && npm test && npm run lint && npm run build)   # front end tests and checks
 docker build -t message-delivery/frontend:0.1.0-SNAPSHOT frontend   # front end image (standalone server, non-root); same tag as the service images, see APP_IMAGE_TAG
-docker compose -f infra/docker-compose.yml --profile infra up -d --wait   # RabbitMQ + MongoDB, healthy
+docker compose -f infra/docker-compose.yml --profile infra up -d --wait   # RabbitMQ + MongoDB + observability backends, healthy
 # Port taken or other credentials? cp infra/.env.example infra/.env and edit
 docker compose -f infra/docker-compose.yml --profile full up --wait   # whole system; build the four images first (above), tagged APP_IMAGE_TAG (default 0.1.0-SNAPSHOT)
 ```

@@ -1,0 +1,18 @@
+# Grafana datasources (specs S12). Metrics come from Prometheus and traces from Tempo. Logs live
+# in Elasticsearch, which Grafana does not read: the Kibana side is the log view, so no
+# trace-to-logs link is configured here.
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+
+  - name: Tempo
+    uid: tempo
+    type: tempo
+    access: proxy
+    url: http://tempo:3200

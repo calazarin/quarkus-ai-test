@@ -10,5 +10,5 @@ The requirements place logs in Kibana and metrics in Grafana. All services expor
 
 ## Consequences
 
-- `quarkus dev` uses the Quarkus LGTM Dev Service (Grafana only). The Kibana path exists only in `docker compose --profile full`.
+- `quarkus dev` uses the Quarkus LGTM Dev Service (Grafana only). The Kibana path exists in `docker compose --profile infra` and `full` (superseded in this part by [ADR-0004](0004-observability-backends-in-infra-profile.md)).
 - Elasticsearch security is disabled locally. This is not a production setting.

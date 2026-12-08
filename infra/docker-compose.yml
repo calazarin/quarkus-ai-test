@@ -1,12 +1,14 @@
 # Local runtime for the Message Delivery system: docs/specs.md S14, commands in
-# AGENTS.md. Local-only security (default credentials, MongoDB without auth):
-# never reuse this setup in production. Ports are bound to localhost only.
+# AGENTS.md. Local-only security (default credentials, MongoDB without auth,
+# Elasticsearch without security): never reuse this setup in production. Ports
+# are bound to localhost only.
 # Overrides: copy infra/.env.example to infra/.env. Needs Docker Engine 25+
 # (healthcheck start_interval).
 #
-# Profile `infra` starts RabbitMQ and MongoDB only; profile `full` adds the four
-# application containers. The application images are not built by compose:
-# build them first (commands in AGENTS.md), tagged APP_IMAGE_TAG.
+# Profile `infra` starts RabbitMQ, MongoDB and the observability backends
+# (Elasticsearch, Kibana, OTel Collector, Prometheus, Tempo, Grafana); profile
+# `full` adds the four application containers. The application images are not
+# built by compose: build them first (commands in AGENTS.md), tagged APP_IMAGE_TAG.
 
 # Healthcheck shared by the three Quarkus services: SmallRye Health readiness
 # on the service's own port (the runtime image ships curl, not wget).
@@ -75,6 +77,94 @@ services:
       start_period: 30s
       start_interval: 2s
 
+  # Observability (specs S12, ADR-0003). Services push OTLP to otel-collector:4317 and never
+  # talk to a backend directly. Profile `infra` starts them too, so the backends run without the
+  # application containers.
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.6.0
+    profiles: [infra, full]
+    environment:
+      discovery.type: single-node
+      # Local only: security off, so Kibana and the Collector connect without credentials.
+      xpack.security.enabled: "false"
+      # Laptop-sized heap (design §8).
+      ES_JAVA_OPTS: -Xms512m -Xmx512m
+    ports:
+      - "127.0.0.1:${ELASTICSEARCH_PORT:-9200}:9200"
+    volumes:
+      - elasticsearch-data:/usr/share/elasticsearch/data
+    healthcheck:
+      # Yellow is the best a single node reaches (replicas unassigned); red means not usable.
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9200/_cluster/health?wait_for_status=yellow&timeout=1s"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+      start_interval: 2s
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:9.6.0
+    profiles: [infra, full]
+    environment:
+      ELASTICSEARCH_HOSTS: http://elasticsearch:9200
+    ports:
+      - "127.0.0.1:${KIBANA_PORT:-5601}:5601"
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:5601/api/status"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 90s
+      start_interval: 2s
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.166.0
+    profiles: [infra, full]
+    # The image has no shell or curl, so it has no health check; Prometheus scraping it is the check.
+    volumes:
+      - ./otel-collector/config.yaml:/etc/otelcol-contrib/config.yaml:ro
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+
+  prometheus:
+    image: prom/prometheus:v3.9.1
+    profiles: [infra, full]
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
+
+  tempo:
+    image: grafana/tempo:2.10.10
+    profiles: [infra, full]
+    command: ["-config.file=/etc/tempo.yaml"]
+    volumes:
+      - ./tempo/tempo.yaml:/etc/tempo.yaml:ro
+      - tempo-data:/var/tempo
+    # Traces are read through Grafana, so Tempo's HTTP port is not published.
+
+  grafana:
+    image: grafana/grafana:13.0.14
+    profiles: [infra, full]
+    environment:
+      # Local only: the default password is public. Override in infra/.env for anything shared.
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3001}:3000"
+
   subscriber-service:
     image: message-delivery/subscriber-service:${APP_IMAGE_TAG:-0.1.0-SNAPSHOT}
     profiles: [full]
@@ -134,3 +224,7 @@ services:
 volumes:
   rabbitmq-data:
   mongodb-data:
+  elasticsearch-data:
+  prometheus-data:
+  tempo-data:
+  grafana-data:

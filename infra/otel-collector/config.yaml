@@ -1,0 +1,43 @@
+# OpenTelemetry Collector (ADR-0003, specs S12). Every service exports OTLP to otel-collector:4317;
+# this file alone decides which backend gets which signal. Ports are internal to the compose
+# network: nothing here is published to the host.
+
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+
+processors:
+  batch: {}
+
+exporters:
+  # Logs go to Elasticsearch, viewed in Kibana. The pinned 9.6.0 accepts every mapping mode; ECS
+  # only keeps the field names stable if the version is ever lowered below 9.6.0.
+  elasticsearch:
+    endpoints: [http://elasticsearch:9200]
+    mapping:
+      allowed_modes: [ecs]
+  # Metrics are pulled by Prometheus from this port, not pushed.
+  prometheus:
+    endpoint: 0.0.0.0:8889
+  # Traces go to Tempo, viewed in Grafana. Plain gRPC inside the compose network.
+  otlp/tempo:
+    endpoint: tempo:4317
+    tls:
+      insecure: true
+
+service:
+  pipelines:
+    logs:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [elasticsearch]
+    metrics:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [prometheus]
+    traces:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [otlp/tempo]
