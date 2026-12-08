@@ -124,8 +124,7 @@ services:
   otel-collector:
     image: otel/opentelemetry-collector-contrib:0.166.0
     profiles: [infra, full]
-    # Config is the one file in infra/otel-collector/. The image has no shell or curl, so it has
-    # no health check; Prometheus scraping it is the check that it runs.
+    # The image has no shell or curl, so it has no health check; Prometheus scraping it is the check.
     volumes:
       - ./otel-collector/config.yaml:/etc/otelcol-contrib/config.yaml:ro
     depends_on:
@@ -143,8 +142,6 @@ services:
       - prometheus-data:/prometheus
     ports:
       - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
-    depends_on:
-      - otel-collector
 
   tempo:
     image: grafana/tempo:2.10.10
@@ -167,9 +164,6 @@ services:
       - grafana-data:/var/lib/grafana
     ports:
       - "127.0.0.1:${GRAFANA_PORT:-3001}:3000"
-    depends_on:
-      - prometheus
-      - tempo
 
   subscriber-service:
     image: message-delivery/subscriber-service:${APP_IMAGE_TAG:-0.1.0-SNAPSHOT}

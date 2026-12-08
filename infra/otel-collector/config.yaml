@@ -12,8 +12,8 @@ processors:
   batch: {}
 
 exporters:
-  # Logs go to Elasticsearch, viewed in Kibana. Elasticsearch before 9.6.0 needs the ECS mapping
-  # mode only; restricting it here keeps the field names the same on every version.
+  # Logs go to Elasticsearch, viewed in Kibana. The pinned 9.6.0 accepts every mapping mode; ECS
+  # only keeps the field names stable if the version is ever lowered below 9.6.0.
   elasticsearch:
     endpoints: [http://elasticsearch:9200]
     mapping:
