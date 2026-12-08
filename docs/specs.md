@@ -201,7 +201,7 @@ Applied before the CloudEvent is logged, and only to requests that carry a usabl
 - Phone numbers and texts never reach the front end's logs; the dev server's logging of Server Action arguments is off.
 - OTel Node instrumentation exports traces to the Collector and propagates `traceparent` to the BFF.
 
-**Tests**: unit tests of the client checks and of the BFF response mapping (against a local fake BFF), run with `npm test`; one Playwright happy path (M4).
+**Tests**: unit tests of the client checks and of the BFF response mapping (against a local fake BFF), run with `npm test`; one Playwright happy path (M4.4, `npm run test:e2e` against a running stack, `frontend/e2e/`).
 
 ## S14. Build and runtime
 
