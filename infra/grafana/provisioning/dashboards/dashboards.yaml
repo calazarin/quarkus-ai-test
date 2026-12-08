@@ -1,0 +1,10 @@
+# Loads every dashboard JSON in the mounted dashboards folder (one per service, specs S12; M3.5).
+apiVersion: 1
+
+providers:
+  - name: message-delivery
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    options:
+      path: /var/lib/grafana/dashboards
