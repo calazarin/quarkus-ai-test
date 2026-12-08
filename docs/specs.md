@@ -234,3 +234,20 @@ Per roadmap item:
 - From M4.1 on, the end-to-end smoke test must also pass.
 
 Every PRD acceptance criterion (AC-1…AC-9) is covered by at least one automated test or a documented manual check in M4.
+
+## S16. Message status query (Processor)
+
+`GET /api/messages/{messageId}` on the Processor, port 8081. The Processor has no published port in compose; other services reach it as `message-processor:8081` on the compose network. The BFF does not proxy it yet.
+
+| Status | When | Body |
+|---|---|---|
+| `200 OK` | A document of this Message exists (S7) | `{ "messageId", "status", "attempts", "submittedAt", "receivedAt", "deliveredAt" }` |
+| `404 Not Found` | No document has this Message ID, or the path segment is not a UUID | `{ "error": "not_found" }` |
+| `503 Service Unavailable` | MongoDB did not answer the read within the waits of S6 | `{ "error": "store_unavailable" }` |
+
+- `status`, `attempts` and the instants are the S7 fields. Instants are ISO-8601 UTC at millisecond precision. `deliveredAt` is present only when `status` is `DELIVERED`.
+- The body never carries a phone number or the text of a Message (S11). Status is for tracking; the Subscriber's CloudEvent (S9) stays the only record of the content.
+- A Message the broker has delivered to the Processor but not yet recorded answers `404` until it is recorded (S6).
+- A `503` is logged at WARN with the `messageId` and the cause (S11). Nothing else is logged for a query.
+
+**Tests**: with the MongoDB Dev Service: `200` with the right fields for RECEIVED (no `deliveredAt`), DELIVERED and FAILED; `404` for an unknown ID and for a malformed one; no phone or text in the body; `503` body and its WARN line, through the exception mapper.
