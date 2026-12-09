@@ -59,3 +59,7 @@ _Avoid_: state, stage
 **Dead-lettered message**:
 A Message the system gave up on, because its Delivery was abandoned or it could not be recorded, and which is set aside, untouched, for a person to inspect.
 _Avoid_: poison message, error message, failed queue item
+
+**Redrive**:
+Moving a Dead-lettered message back to the Processor's queue, so that it gets another Delivery. Done by the operator with `scripts/redrive-dlq.sh` (S17).
+_Avoid_: replay, requeue, retry (a retry is an Attempt within one Delivery)
