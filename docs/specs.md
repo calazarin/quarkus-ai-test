@@ -251,3 +251,17 @@ Every PRD acceptance criterion (AC-1…AC-9) is covered by at least one automate
 - A `503` is logged at WARN with the `messageId` and the cause (S11). Nothing else is logged for a query.
 
 **Tests**: with the MongoDB Dev Service: `200` with the right fields for RECEIVED (no `deliveredAt`), DELIVERED and FAILED; `404` for an unknown ID and for a malformed one; no phone or text in the body; `503` body and its WARN line, through the exception mapper.
+
+## S17. DLQ redrive (operator script)
+
+`scripts/redrive-dlq.sh [count]` moves Dead-lettered messages from `messages.dlq` back to the Processor's queue: each one is published to the `messages` exchange with routing key `message.submitted` and removed from the DLQ. The Processor then makes another Delivery (S6), which may deliver it again.
+
+- Target: the compose stack, through the RabbitMQ management API. The URL is `RABBITMQ_MANAGEMENT_URL` (default `http://localhost:${RABBITMQ_UI_PORT:-15672}`). The credentials are `RABBITMQ_USERNAME` and `RABBITMQ_PASSWORD`. The script reads `infra/.env` when it exists.
+- Without `count`, the script takes the messages counted in `messages.dlq` when it starts. With `count`, it takes at most that many. The count comes from RabbitMQ statistics, which can lag by several seconds, so a message that just arrived may wait for the next run.
+- Each message is taken with its AMQP properties (`message_id`, headers such as `x-death`, `delivery_mode`, `content_type`) and its body, unchanged. It is published first, and removed from the DLQ only after RabbitMQ reports it routed. A publish that is not routed stops the run with exit `1`, and that message stays in the DLQ.
+- A redriven Message that fails again goes back to the DLQ: an unusable body (S6 step 1), a Message that still cannot be recorded (S6 step 2), or a Delivery that is abandoned again. Run the script again after the cause is fixed.
+- The script never reads a body into its output and never prints a phone number or Message text (S11).
+- Delivery is at-least-once. A crash between publish and removal leaves the message in both places, and the next Delivery may send it to the Subscriber twice (design §2.3).
+- Preconditions: the Processor is up, so that `message-processor.messages` and its binding exist; nothing else consumes `messages.dlq`; one run at a time. Exit codes: `0` done, `1` a publish was not routed or the management API failed, `2` a count that is not a whole number.
+
+**Tests**: by hand against the compose RabbitMQ, not in CI. Checked: a redrive of every message with the properties kept; a redrive with a `count` smaller than the DLQ; an unrouted publish (queue unbound) that exits `1` and leaves the message in the DLQ; a bad argument that exits `2`.
