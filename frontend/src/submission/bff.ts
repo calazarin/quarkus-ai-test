@@ -2,6 +2,7 @@
  * The front end's only knowledge of the BFF: where it is and how it answers
  * (spec S4). Server side only; the browser never calls the BFF.
  */
+import { context, isSpanContextValid, propagation, trace } from "@opentelemetry/api";
 import { DRAFT_FIELDS, type Draft, type FieldErrors } from "./draft.ts";
 
 /** What the BFF found wrong; `form` holds what concerns no single field. */
@@ -32,10 +33,13 @@ const DEFAULT_TIMEOUT_MS = 10_000;
 export async function submitToBff(draft: Draft): Promise<SubmissionOutcome> {
   const endpoint = messagesEndpoint();
   const timeout = timeoutMillis();
+  // Writes `traceparent` from the active span, so the BFF's spans join this trace. Nothing without tracing.
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  propagation.inject(context.active(), headers);
   try {
     const response = await fetch(endpoint, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers,
       body: JSON.stringify(draft),
       cache: "no-store",
       signal: AbortSignal.timeout(timeout),
@@ -43,13 +47,19 @@ export async function submitToBff(draft: Draft): Promise<SubmissionOutcome> {
     const outcome = interpret(response.status, await response.text());
     if (outcome.status === "unavailable") {
       // The status only: a response body could echo phone numbers or texts.
-      console.error(`Submission failed: unusable BFF response, HTTP ${response.status}`);
+      console.error(`Submission failed: unusable BFF response, HTTP ${response.status}, trace ${traceId()}`);
     }
     return outcome;
   } catch (failure) {
-    console.error(`Submission failed: BFF unreachable (${reason(failure)})`);
+    console.error(`Submission failed: BFF unreachable (${reason(failure)}), trace ${traceId()}`);
     return { status: "unavailable" };
   }
+}
+
+/** The trace of the Submission, to find its spans; "none" when tracing is off. */
+function traceId(): string {
+  const spanContext = trace.getActiveSpan()?.spanContext();
+  return spanContext && isSpanContextValid(spanContext) ? spanContext.traceId : "none";
 }
 
 function messagesEndpoint(): URL {

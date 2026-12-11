@@ -214,6 +214,8 @@ services:
     profiles: [full]
     environment:
       BFF_URL: http://bff:8080
+      # Traces only; the front end starts exporting when this is set (S13).
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
     ports:
       - "127.0.0.1:${FRONTEND_PORT:-3000}:3000"
     depends_on:
