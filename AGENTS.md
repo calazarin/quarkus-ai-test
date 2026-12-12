@@ -102,7 +102,7 @@ Code here follows John Ousterhout's *A Philosophy of Software Design*. The goal 
 1. **Work strategically, not tactically.** Working code is not enough. Spend roughly 10–20% of each item improving the design around it. Don't leave a "quick fix" for the next item to untangle.
 2. **Deep modules.** A module's interface should be much simpler than its implementation.
    - `PhoneNumber.parse(String raw)` hides all Brazilian normalization, DDD validation and formatting. It returns a value or a validation failure, and callers never see regexes or DDD lists.
-   - `SubscriberClient.deliver(Message)` hides HTTP, timeout, retry and response classification. It returns a Delivery outcome.
+   - `SubscriberClient.attempt(Message, int)` hides HTTP, timeout and response classification for one Attempt. It returns an `AttemptResult`; retries are scheduled through `RetryQueues` (ADR-0005).
    - `CloudEventLogger.log(Message)` hides the CloudEvents SDK and masking.
 3. **Information hiding; avoid information leakage.** Each design decision is known by exactly one module:
    - RabbitMQ names and topology belong to the messaging adapter.

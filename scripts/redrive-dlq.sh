@@ -64,7 +64,8 @@ for ((i = 0; i < count; i++)); do
     break
   fi
   payload=$(jq -r '.[0].payload' <<<"$peeked")
-  properties=$(jq -c '.[0].properties' <<<"$peeked")
+  # A redrive is a new Delivery: the Attempts of the earlier one, which the Processor keeps in x-attempts, do not count.
+  properties=$(jq -c '.[0].properties | del(.headers["x-attempts"])' <<<"$peeked")
 
   publish=$(jq -n --arg key "$routing_key" --arg payload "$payload" --argjson properties "$properties" \
     '{properties: $properties, routing_key: $key, payload: $payload, payload_encoding: "base64"}')

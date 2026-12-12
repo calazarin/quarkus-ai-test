@@ -22,10 +22,10 @@ import org.bson.Document;
 import org.junit.jupiter.api.Test;
 
 /**
- * Spec S6 and ADR-0001: a Message waiting to retry must not hold up the others.
+ * Spec S6 and ADR-0005: a Message waiting to retry must not hold up the others.
  * The Processor runs with one worker thread, the smallest pool it may have.
- * A Message whose Subscriber keeps answering 503 is in backoff for about seven
- * seconds; a second Message must still be delivered meanwhile.
+ * A Message whose Subscriber keeps answering 503 waits in retry queues for about
+ * seven seconds; a second Message must still be delivered meanwhile.
  */
 @QuarkusTest
 @ConnectWireMock

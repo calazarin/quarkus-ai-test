@@ -60,6 +60,8 @@ sequenceDiagram
 
 ### 2.2 Failure path (retry then dead-letter)
 
+Each Attempt is a consumption of the Message. A failed Attempt is followed by a copy on a retry queue, which holds it for the backoff and returns it to the Processor's queue. Nothing waits in the Processor ([ADR-0005](adr/0005-delayed-queue-retry.md)).
+
 ```mermaid
 sequenceDiagram
   autonumber
@@ -67,18 +69,23 @@ sequenceDiagram
   participant P as Processor
   participant DB as MongoDB
   participant S as Subscriber
-  MQ->>P: deliver
+  MQ->>P: deliver (Attempt 1)
   P->>DB: upsert RECEIVED
-  loop up to 4 attempts (5xx / timeout), backoff 1s, 2s, 4s + jitter
-    P->>S: POST /api/messages
-    S-->>P: 503 or timeout (2s)
-  end
+  P->>S: POST /api/messages
+  S-->>P: 503 or timeout (2s)
+  P->>MQ: publish copy to messages.retry, x-attempts=1
+  MQ-->>P: publisher confirm
+  P->>MQ: ack original
+  Note over MQ: copy waits 1s + jitter in retry queue, then dead-letters to messages
+  MQ->>P: deliver copy (Attempt 2), then 2s and 4s waits for Attempts 3 and 4
+  P->>S: POST /api/messages (Attempt 4)
+  S-->>P: 503
   P->>DB: status=FAILED, attempts += 4
   P->>MQ: reject (requeue=false)
   MQ->>MQ: route via messages.dlx to messages.dlq
 ```
 
-A `4xx` answer skips the loop: one Attempt, then Failed and reject. See [ADR-0001](adr/0001-ack-after-delivery-retry-dlq.md).
+A `4xx` answer ends the Delivery after one Attempt: Failed and reject. See [ADR-0001](adr/0001-ack-after-delivery-retry-dlq.md) and [ADR-0005](adr/0005-delayed-queue-retry.md).
 
 ### 2.3 Redelivery
 
@@ -93,10 +100,12 @@ If the Processor dies after the Subscriber's 2xx but before the ack, RabbitMQ re
 | Queue | `message-processor.messages` | durable, `x-dead-letter-exchange=messages.dlx`, `x-dead-letter-routing-key=message.submitted` |
 | DLX | `messages.dlx` | direct, durable |
 | DLQ | `messages.dlq` | durable, bound to `messages.dlx` with `message.submitted` |
+| Retry exchange | `messages.retry` | direct, durable; carries retry copies (ADR-0005) |
+| Retry queues | `message-processor.retry-1000`, `-2000`, `-4000` | durable, `x-dead-letter-exchange=messages`, `x-dead-letter-routing-key=message.submitted`, each bound to `messages.retry` under its own name. The name is the base delay in milliseconds; a copy's time-to-live is set on the copy and adds jitter |
 
 - Producer (BFF): `smallrye-rabbitmq` outgoing channel, persistent delivery mode, publisher confirms. It waits for the confirm before answering, and answers 503 on nack or timeout.
-- Consumer (Processor): `smallrye-rabbitmq` incoming channel, prefetch 10, manual ack via `Message.ack()`/`nack()`, and `failure-strategy=reject`. A rejected message goes to the DLX.
-- Topology is declared by the Processor (consumer side) through connector config; the BFF's channel declares only the `messages` exchange. Until the queue is bound, the broker confirms and discards what is published, so the queue must exist before the BFF accepts Submissions; in compose the BFF therefore starts after the Processor is healthy, and the Processor is ready only once its queue is being consumed. That orders startup only: a queue deleted later, or a deployment without this ordering, is not protected. In dev and test, Dev Services config pre-declares the whole topology, from one file shared by the services (`infra/quarkus-shared/`). Only the messaging adapter module and the configuration of each service know these names.
+- Consumer (Processor): `smallrye-rabbitmq` incoming channel, prefetch 10, manual ack via `Message.ack()`/`nack()`, and `failure-strategy=reject`. A rejected message goes to the DLX. The Processor also publishes retry copies to `messages.retry` on its own outgoing channel, with publisher confirms; the original is acknowledged only after the confirm.
+- Topology is declared by the Processor (consumer side) through connector config, and the retry topology by `RetryTopology` at start-up; the BFF's channel declares only the `messages` exchange. Until the queue is bound, the broker confirms and discards what is published, so the queue must exist before the BFF accepts Submissions; in compose the BFF therefore starts after the Processor is healthy, and the Processor is ready only once its queue is being consumed. That orders startup only: a queue deleted later, or a deployment without this ordering, is not protected. In dev and test, Dev Services config pre-declares the whole topology, from one file shared by the services (`infra/quarkus-shared/`). Only the messaging adapter module and the configuration of each service know these names.
 
 ## 4. Data model (MongoDB)
 
@@ -128,7 +137,7 @@ See [ADR-0003](adr/0003-split-observability-otel-collector.md).
 - **Propagation**: W3C `traceparent` over HTTP, and as AMQP headers BFF → Processor (smallrye-rabbitmq tracing), so one trace spans every hop.
 - **Log fields**: `messageId` in the MDC for every line handled for a Message, plus `traceId`/`spanId` from OTel. Phones are masked (`+55119****8888`) by a single masking utility per service.
 - **Collector pipelines**: logs go to the `elasticsearch` exporter, metrics to the `prometheus` exporter (scraped by Prometheus) or remote-write, and traces to `otlp/tempo`.
-- **Grafana**: datasources (Prometheus, Tempo) and one dashboard per service are provisioned from `infra/grafana/`. Panels cover HTTP server/client RED, JVM (heap, GC, threads), RabbitMQ consumer/producer, Mongo client and Fault Tolerance retries.
+- **Grafana**: datasources (Prometheus, Tempo) and one dashboard per service are provisioned from `infra/grafana/`. Panels cover HTTP server/client RED, JVM (heap, GC, threads), RabbitMQ consumer/producer, Mongo client and retry copies published.
 - **Kibana**: a data view on the log index and a "Message pipeline" dashboard, kept in `infra/kibana/saved-objects.ndjson` and imported by a one-shot init container.
 
 ## 6. Runtime modes
@@ -171,6 +180,6 @@ Package layout per Quarkus service: `br.com.lazarin.<service>` with `api` (REST 
 | Risk | Mitigation |
 |---|---|
 | Java 25 support in the chosen Quarkus release | Roadmap item M0.1 verifies it with a real build before anything else. Fall back to Java 21 only via an explicit ADR. |
-| In-process backoff holds a prefetch slot | Acceptable at study scale (ADR-0001). Delayed-queue retry is on the roadmap. |
+| A Message waiting to retry holds a prefetch slot | Not any more: it waits in a retry queue, not in the Processor (ADR-0005). The retry queues are durable, so a restart keeps the copies. |
 | Elasticsearch memory on laptops | Single node, `ES_JAVA_OPTS=-Xms512m -Xmx512m`, security off locally (non-prod). |
 | Duplicate CloudEvents on redelivery | Accepted by design; visible by `id` in Kibana. |

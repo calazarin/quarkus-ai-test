@@ -48,6 +48,10 @@ _Avoid_: dispatch, forward, notify
 One try at Delivery. A Message may need several Attempts before Delivery succeeds or is abandoned.
 _Avoid_: retry (a retry is any Attempt after the first)
 
+**Retry copy**:
+The copy of a Message the Processor puts on a retry queue after a failed Attempt. It is delivered again when its wait is over and carries the Attempts made so far.
+_Avoid_: delayed message, retry message
+
 **Subscriber**:
 The party that receives Messages on Delivery and keeps a record of each one it received.
 _Avoid_: consumer, listener, receiver
