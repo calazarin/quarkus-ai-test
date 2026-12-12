@@ -33,9 +33,10 @@ const DEFAULT_TIMEOUT_MS = 10_000;
 export async function submitToBff(draft: Draft): Promise<SubmissionOutcome> {
   const endpoint = messagesEndpoint();
   const timeout = timeoutMillis();
-  // Writes `traceparent` from the active span, so the BFF's spans join this trace. Nothing without tracing.
+  // No traceparent unless tracing is on.
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   propagation.inject(context.active(), headers);
+  const submissionTrace = traceId();
   try {
     const response = await fetch(endpoint, {
       method: "POST",
@@ -47,11 +48,11 @@ export async function submitToBff(draft: Draft): Promise<SubmissionOutcome> {
     const outcome = interpret(response.status, await response.text());
     if (outcome.status === "unavailable") {
       // The status only: a response body could echo phone numbers or texts.
-      console.error(`Submission failed: unusable BFF response, HTTP ${response.status}, trace ${traceId()}`);
+      console.error(`Submission failed: unusable BFF response, HTTP ${response.status}, trace ${submissionTrace}`);
     }
     return outcome;
   } catch (failure) {
-    console.error(`Submission failed: BFF unreachable (${reason(failure)}), trace ${traceId()}`);
+    console.error(`Submission failed: BFF unreachable (${reason(failure)}), trace ${submissionTrace}`);
     return { status: "unavailable" };
   }
 }
