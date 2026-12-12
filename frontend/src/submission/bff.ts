@@ -48,11 +48,15 @@ export async function submitToBff(draft: Draft): Promise<SubmissionOutcome> {
     const outcome = interpret(response.status, await response.text());
     if (outcome.status === "unavailable") {
       // The status only: a response body could echo phone numbers or texts.
-      console.error(`Submission failed: unusable BFF response, HTTP ${response.status}, trace ${submissionTrace}`);
+      console.error(
+        `Submission failed: unusable BFF response, HTTP ${response.status}; showing try-again banner, trace ${submissionTrace}`,
+      );
     }
     return outcome;
   } catch (failure) {
-    console.error(`Submission failed: BFF unreachable (${reason(failure)}), trace ${submissionTrace}`);
+    console.error(
+      `Submission failed: BFF unreachable (${reason(failure)}); showing try-again banner, trace ${submissionTrace}`,
+    );
     return { status: "unavailable" };
   }
 }
