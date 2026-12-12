@@ -78,27 +78,33 @@ A usable body is a single JSON object holding the S1 fields: `messageId` a UUID 
 For each message:
 1. Parse the body. If it is unparseable or fails the S1 invariants: log at ERROR, then reject. It goes to the DLQ without being recorded. The log line never quotes the body; its `messageId` is the AMQP `message_id` property when that is a UUID, and empty otherwise.
 2. Upsert into MongoDB (S7). Insert with `status=RECEIVED`, `attempts=0`, `receivedAt=now`. If the document already exists, leave the fields untouched. If the Message cannot be stored (such as an instant beyond what a BSON date holds) or MongoDB does not confirm the write: log at ERROR, then reject. The Message goes to the DLQ for manual redrive; it is not requeued, since ADR-0001 rejects requeue loops. So during a MongoDB outage longer than the waits below, consumed Messages are dead-lettered unrecorded. The log line and the rejection name the kind of failure and the MongoDB error code only, because the driver's report can quote the Message. The wait before giving up is bounded by `quarkus.mongodb.server-selection-timeout=30s` and `quarkus.mongodb.read-timeout=10s`. A write whose answer was lost may still have been applied.
-3. Deliver to the Subscriber (S8):
+3. Deliver to the Subscriber (S8). Each Attempt is one HTTP call, made when the Message is consumed:
    - One Attempt waits at most `processor.delivery.timeout=2000` ms (milliseconds), for connect and for the answer.
-   - Retry: MicroProfile Fault Tolerance `@Retry` on the Attempt, 3 retries (`processor.delivery.max-retries=3`), backoff 1000 ms (`processor.delivery.backoff`), exponential factor 2 (`processor.delivery.backoff-factor`), jitter 200 ms (`processor.delivery.jitter`). The Fault Tolerance keys that apply them are in `application.properties`. The backoff is scheduled, not slept: a Message waiting to retry holds no worker thread.
+   - Retry (ADR-0005): after a retryable failure, while fewer than 4 Attempts have been made (`processor.delivery.max-retries=3`), the Processor publishes a copy of the Message to the retry exchange `processor.retry.exchange` (`messages.retry`), with routing key `processor.retry.queue-prefix` + the base delay (`message-processor.retry-1000`, `-2000`, `-4000`). The base delay after Attempt *n* is `processor.delivery.backoff` (1000 ms) × `processor.delivery.backoff-factor` (2)^(*n*−1). The copy's time-to-live is that delay plus a random 0 to `processor.delivery.jitter` (200 ms). The queue dead-letters it back to the `messages` exchange with routing key `message.submitted`, so the Processor consumes it again after the wait. A Message in backoff is a copy in a broker queue, not a waiting thread or an unacknowledged message.
+   - The copy carries the Attempts made so far in the AMQP header `x-attempts` (an integer). A Message without that header has made no Attempt, so a copy from the submission or a redrive starts a new Delivery at Attempt 1.
+   - The Message is acknowledged only once the broker has confirmed the copy (publisher confirms). If the copy cannot be published or confirmed, the Delivery is abandoned as in step 5, with the reason logged at ERROR.
    - Retry on 5xx, timeouts and connection errors. A 4xx, or any answer that is neither 2xx nor 5xx, is final after one Attempt.
-   - Each Attempt is counted. The count is written with the final status (`attempts` incremented by the Attempts of this Delivery), not after every Attempt: a crash between Attempts loses that count, and the redelivery counts again.
+   - Each Attempt is counted. The count is written with the final status (`attempts` incremented by the Attempts of this Delivery, the `x-attempts` count included), not after every Attempt. The count travels with the copies, so a crash between Attempts loses nothing. A redelivered copy may repeat an Attempt, as at-least-once allows.
+   - The Message stays RECEIVED while it waits, and is recorded only once, by its first copy (S7).
 4. On 2xx: set `status=DELIVERED`, `deliveredAt=now` and add the Attempts to `attempts`; then ack. A redelivered copy of a Message already DELIVERED does the same.
 5. On abort or exhausted retries: set `status=FAILED` and add the Attempts to `attempts`, unless the Message is already DELIVERED (another copy reached the Subscriber, and it stays DELIVERED); then reject (`requeue=false`).
 6. A status that MongoDB does not confirm, or a DELIVERED update that matches no document, is logged at ERROR and the broker message is rejected. The Message goes to the DLQ with its status as it was (RECEIVED after a failed DELIVERED update). The Subscriber may already have it; at-least-once allows the duplicate that a redrive can then cause.
 
-Messages are handled concurrently up to the prefetch, in no particular order. Recording (step 2) runs on a worker thread; Delivery and its backoff continue without one, and the status updates run on the worker pool.
+Messages are handled concurrently up to the prefetch, in no particular order. Recording (step 2) and the status updates run on the worker pool. Attempts and retry copies wait in the broker, so no thread is held while a Message waits between Attempts.
 
 The Subscriber base URL is `quarkus.rest-client.subscriber.url` (compose: `http://subscriber-service:8082`; tests: the WireMock Dev Service). The REST client does not throw on error statuses: every answer reaches the classification above.
 
+The Processor declares the retry exchange and its queues at start-up, before it consumes (design §3). It does not start if the broker refuses them.
+
 **Tests**: `@QuarkusTest` with RabbitMQ + Mongo Dev Services and WireMock for the Subscriber. Cases:
+- The retry queues for the base delays 1000, 2000 and 4000 ms exist once the Processor starts.
 - 202 gives DELIVERED, attempts=1, acked; the body is the S8 Message, without `translatedText` when absent.
-- 503 ×4 gives FAILED, attempts=4, message in DLQ.
+- 503 ×4 gives FAILED, attempts=4, message in DLQ, after at least 7 seconds (the three waits).
 - 400 gives FAILED, attempts=1, DLQ, no retry.
 - A timeout, then 202 gives DELIVERED, attempts=2.
 - Redelivered duplicate gives 1 document.
 - A DELIVERED update that MongoDB refuses gives an ERROR with the messageId and no content, and the Message goes to the DLQ.
-- With one worker thread, a Message in backoff does not stop the next Message from being delivered.
+- With one worker thread, a Message waiting between Attempts does not stop the next Message from being delivered.
 - Malformed body goes to the DLQ with no document.
 
 ## S7. MongoDB document
@@ -258,7 +264,7 @@ Every PRD acceptance criterion (AC-1…AC-9) is covered by at least one automate
 
 - Target: the compose stack, through the RabbitMQ management API. The URL is `RABBITMQ_MANAGEMENT_URL` (default `http://localhost:${RABBITMQ_UI_PORT:-15672}`). The credentials are `RABBITMQ_USERNAME` and `RABBITMQ_PASSWORD`. The script reads `infra/.env` when it exists.
 - Without `count`, the script takes the messages counted in `messages.dlq` when it starts. With `count`, it takes at most that many. The count comes from RabbitMQ statistics, which can lag by several seconds, so a message that just arrived may wait for the next run.
-- Each message is taken with its AMQP properties (`message_id`, headers such as `x-death`, `delivery_mode`, `content_type`) and its body, unchanged. It is published first, and removed from the DLQ only after RabbitMQ reports it routed. A publish that is not routed stops the run with exit `1`, and that message stays in the DLQ.
+- Each message is taken with its AMQP properties (`message_id`, headers such as `x-death`, `delivery_mode`, `content_type`) and its body, unchanged, except that the `x-attempts` header (S6 step 3) is removed: a redrive is a new Delivery. It is published first, and removed from the DLQ only after RabbitMQ reports it routed. A publish that is not routed stops the run with exit `1`, and that message stays in the DLQ.
 - A redriven Message that fails again goes back to the DLQ: an unusable body (S6 step 1), a Message that still cannot be recorded (S6 step 2), or a Delivery that is abandoned again. Run the script again after the cause is fixed.
 - The script never reads a body into its output and never prints a phone number or Message text (S11).
 - Delivery is at-least-once. A crash between publish and removal leaves the message in both places, and the next Delivery may send it to the Subscriber twice (design §2.3).

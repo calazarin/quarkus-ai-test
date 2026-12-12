@@ -117,10 +117,13 @@ class DeliveryTest {
     void retriesServerErrorsThenAbandonsTheDelivery() throws Exception {
         subscriberAnswers(aResponse().withStatus(503));
 
+        long started = System.nanoTime();
         broker.publish("messages", id, body);
 
-        // Three retries, backing off about 1, 2 and 4 seconds.
+        // Three retries, each waiting in a retry queue for about 1, 2 and 4 seconds (ADR-0005).
         awaitStatus(FAILED, Duration.ofSeconds(20));
+        // The retry queues hold each copy for at least its base delay, so the waits add up to at least 7 seconds.
+        assertThat(Duration.ofNanos(System.nanoTime() - started)).isGreaterThanOrEqualTo(Duration.ofMillis(7000));
         assertThat(find(id).getInteger("attempts")).isEqualTo(4);
         assertThat(broker.take(DEAD_LETTERS).getBody()).isEqualTo(body.getBytes(StandardCharsets.UTF_8));
         assertThat(requestsFor(id)).isEqualTo(4);

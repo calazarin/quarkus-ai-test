@@ -8,6 +8,5 @@ dependencies {
     implementation 'io.quarkus:quarkus-mongodb-client'
     implementation 'io.quarkus:quarkus-rest-client-jackson'
     implementation 'io.quarkus:quarkus-rest-jackson'
-    implementation 'io.quarkus:quarkus-smallrye-fault-tolerance'
     testImplementation libs.quarkus.wiremock.test
 }
