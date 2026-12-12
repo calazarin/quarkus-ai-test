@@ -121,6 +121,28 @@ services:
       start_period: 90s
       start_interval: 2s
 
+  # One-shot: imports infra/kibana/saved-objects.ndjson (data view, saved search, visualizations,
+  # dashboard; S12) once Kibana is healthy. overwrite=true makes a second `up` a no-op.
+  # Uses the Kibana image, which ships curl, so no extra image is pulled.
+  kibana-init:
+    image: docker.elastic.co/kibana/kibana:9.6.0
+    profiles: [infra, full]
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -eu
+        response=$$(curl -fsS -X POST -H 'kbn-xsrf: true' --form file=@/import/saved-objects.ndjson 'http://kibana:5601/api/saved_objects/_import?overwrite=true')
+        case "$$response" in
+          *'"success":true'*) echo "Kibana saved objects imported" ;;
+          *) echo "Kibana saved objects import failed: $$response" >&2; exit 1 ;;
+        esac
+    volumes:
+      - ./kibana/saved-objects.ndjson:/import/saved-objects.ndjson:ro
+    depends_on:
+      kibana:
+        condition: service_healthy
+    restart: "no"
+
   otel-collector:
     image: otel/opentelemetry-collector-contrib:0.166.0
     profiles: [infra, full]

@@ -189,7 +189,7 @@ Applied before the CloudEvent is logged, and only to requests that carry a usabl
   - `bff.json`: HTTP server RED, AMQP publish rate, confirm latency, JVM
   - `message-processor.json`: consume rate, Delivery attempts/outcomes, retry counts, Mongo ops, HTTP client latency, JVM
   - `subscriber-service.json`: HTTP server RED, injected failures, JVM
-- Kibana: data view on the logs index; "Message pipeline" dashboard with a log stream filtered by `messageId`, error count per service, and Delivery outcome counts.
+- Kibana: data view on the logs index; "Message pipeline" dashboard with a log stream filtered by `messageId`, error count per service, and Delivery outcome counts. Saved objects live in `infra/kibana/saved-objects.ndjson` and the one-shot `kibana-init` service imports them (`overwrite=true`) once Kibana is healthy, in profiles `infra` and `full`.
 
 ## S13. Front end (Next.js)
 
