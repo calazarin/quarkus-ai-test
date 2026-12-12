@@ -237,7 +237,7 @@ Applied before the CloudEvent is logged, and only to requests that carry a usabl
 Per roadmap item:
 - Unit and integration tests for the touched spec sections are required. Integration tests need Docker, because Dev Services start real RabbitMQ and MongoDB containers.
 - From M0.5 on, the compose stack must start with all health checks passing.
-- From M4.1 on, the end-to-end smoke test must also pass.
+- From M4.1 on, the end-to-end smoke test must also pass. It is `scripts/smoke-test.sh`, run against the running compose `full` stack (it starts nothing); each wait stops once `SMOKE_TIMEOUT_SECONDS` (default 30) has passed, checked between polls.
 
 Every PRD acceptance criterion (AC-1…AC-9) is covered by at least one automated test or a documented manual check in M4.
 

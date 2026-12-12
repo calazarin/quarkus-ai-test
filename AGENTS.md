@@ -53,6 +53,7 @@ docker build -t message-delivery/frontend:0.1.0-SNAPSHOT frontend   # front end 
 docker compose -f infra/docker-compose.yml --profile infra up -d --wait   # RabbitMQ + MongoDB + observability backends, healthy
 # Port taken or other credentials? cp infra/.env.example infra/.env and edit
 docker compose -f infra/docker-compose.yml --profile full up --wait   # whole system; build the four images first (above), tagged APP_IMAGE_TAG (default 0.1.0-SNAPSHOT)
+scripts/smoke-test.sh                              # end-to-end smoke test on the running full stack (S15, AC-1, AC-2)
 ```
 
 Docker must be running for Dev Services and integration tests. Only JDK 17+ is needed to launch Gradle: the first build downloads JDK 25 through the Gradle toolchain (foojay resolver). Versions live in `gradle/libs.versions.toml`; shared build policy lives in the convention plugin `buildSrc/src/main/groovy/message-delivery.quarkus-service.gradle`. A new service applies `id 'message-delivery.quarkus-service'` and lists only its Quarkus extensions.
