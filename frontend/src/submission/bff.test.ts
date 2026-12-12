@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { after, afterEach, before, beforeEach, describe, it, mock } from "node:test";
+import { trace } from "@opentelemetry/api";
+import { NodeSDK } from "@opentelemetry/sdk-node";
+import { InMemorySpanExporter, SimpleSpanProcessor } from "@opentelemetry/sdk-trace";
 import { submitToBff } from "./bff.ts";
 import type { Draft } from "./draft.ts";
 
@@ -23,12 +26,16 @@ function answer(status: number, body: string): Reply {
 describe("submitToBff (S4, S13)", () => {
   let reply: Reply;
   let url: string;
+  let seenHeaders: IncomingMessage["headers"] = {};
   const logged: string[] = [];
   const bff = createServer((request, response) => {
     let body = "";
     request.setEncoding("utf8");
     request.on("data", (chunk) => (body += chunk));
-    request.on("end", () => reply(request, body, response));
+    request.on("end", () => {
+      seenHeaders = request.headers;
+      reply(request, body, response);
+    });
   });
 
   before(async () => {
@@ -146,5 +153,47 @@ describe("submitToBff (S4, S13)", () => {
     delete process.env.BFF_URL;
 
     await assert.rejects(submitToBff(draft), /BFF_URL/);
+  });
+
+  it("sends no traceparent when tracing is off", async () => {
+    reply = answer(202, '{"messageId":"7f0c"}');
+
+    await submitToBff(draft);
+
+    assert.equal(seenHeaders.traceparent, undefined);
+  });
+
+  describe("with tracing on (S12)", () => {
+    const exporter = new InMemorySpanExporter();
+    const sdk = new NodeSDK({ metricReaders: [], spanProcessors: [new SimpleSpanProcessor({ exporter })] });
+    before(() => sdk.start());
+    after(() => sdk.shutdown());
+
+    /** Runs one Submission inside its own span; returns the span's trace ID. */
+    async function submitInSpan(): Promise<string> {
+      let traceId = "";
+      await trace.getTracer("test").startActiveSpan("submit", async (span) => {
+        traceId = span.spanContext().traceId;
+        await submitToBff(draft);
+        span.end();
+      });
+      return traceId;
+    }
+
+    it("sends the traceparent of the active span, so the BFF joins its trace", async () => {
+      reply = answer(202, '{"messageId":"7f0c"}');
+
+      const traceId = await submitInSpan();
+
+      assert.match(seenHeaders.traceparent as string, new RegExp(`^00-${traceId}-[0-9a-f]{16}-01$`));
+    });
+
+    it("logs the trace ID when the BFF cannot be reached", async () => {
+      process.env.BFF_URL = "http://127.0.0.1:1";
+
+      const traceId = await submitInSpan();
+
+      assert.match(logged.join("\n"), new RegExp(`trace ${traceId}$`, "m"));
+    });
   });
 });

@@ -199,7 +199,7 @@ Applied before the CloudEvent is logged, and only to requests that carry a usabl
 - `503` shows a "try again" banner, and so does any other answer without a usable result: BFF unreachable, timeout, other status. The input stays in the form after any failure, including a failure of the Server Action call itself (front end unreachable, misconfiguration), which shows the same banner. The form needs JavaScript.
 - On `202`, shows the Message ID with a copy button and resets the form.
 - Phone numbers and texts never reach the front end's logs; the dev server's logging of Server Action arguments is off.
-- OTel Node instrumentation exports traces to the Collector and propagates `traceparent` to the BFF.
+- Tracing (`src/instrumentation.ts`, `src/tracing.ts`): the OTel Node SDK exports traces over OTLP gRPC to `OTEL_EXPORTER_OTLP_ENDPOINT` (compose sets the Collector, `http://otel-collector:4317`). Without that variable nothing starts, so `next dev` runs without a Collector. Every BFF call sends `traceparent` of the active span. A failed call's log line carries the trace ID (`none` without tracing). Traces only: metrics and logs of the front end are not exported.
 
 **Tests**: unit tests of the client checks and of the BFF response mapping (against a local fake BFF), run with `npm test`; one Playwright happy path (M4.4, `npm run test:e2e` against a running stack, `frontend/e2e/`).
 
