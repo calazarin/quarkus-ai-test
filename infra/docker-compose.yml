@@ -192,6 +192,12 @@ services:
     profiles: [full]
     # No published port: reachable only by message-processor on the compose
     # network, so it can be scaled.
+    environment:
+      # Failure injection (S10), off by default. The failure scenarios (scripts/failure-scenarios.sh)
+      # set these and recreate this container.
+      SUBSCRIBER_FAIL_MODE: ${SUBSCRIBER_FAIL_MODE:-none}
+      SUBSCRIBER_FAIL_RATE: ${SUBSCRIBER_FAIL_RATE:-1.0}
+      SUBSCRIBER_FAIL_DELAY: ${SUBSCRIBER_FAIL_DELAY:-5s}
     healthcheck:
       <<: *quarkus-healthcheck
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8082/q/health/ready"]
