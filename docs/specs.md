@@ -239,6 +239,8 @@ Per roadmap item:
 - From M0.5 on, the compose stack must start with all health checks passing.
 - From M4.1 on, the end-to-end smoke test must also pass. It is `scripts/smoke-test.sh`, run against the running compose `full` stack (it starts nothing); each wait stops once `SMOKE_TIMEOUT_SECONDS` (default 30) has passed, checked between polls.
 
+- From M4.2 on, the failure scenarios must also pass against the same stack: `scripts/failure-scenarios.sh` (AC-3, AC-4, AC-5, and the BFF's recovery after a broker outage). It changes the Subscriber's fail mode (S10) and restores it to `none` on exit.
+
 Every PRD acceptance criterion (AC-1…AC-9) is covered by at least one automated test or a documented manual check in M4.
 
 ## S16. Message status query (Processor)
