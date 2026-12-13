@@ -36,13 +36,14 @@ public final class CapturedLog extends Handler implements AutoCloseable {
 
     /**
      * Fails if any captured line, in its MDC, message or exception chain, shows
-     * a raw E.164 number or anything private of {@link Submissions#VALID}.
+     * a raw E.164 number or any of the given values.
      */
-    public void assertNothingPrivate() {
+    public void assertNothingPrivate(List<String> privateValues) {
+        PatternFormatter formatter = new PatternFormatter("%X %s%e");
         assertThat(records).isNotEmpty().allSatisfy(record ->
-                assertThat(new PatternFormatter("%X %s%e").format(record))
+                assertThat(formatter.format(record))
                         .doesNotContainPattern(RAW_E164)
-                        .doesNotContain(Submissions.PRIVATE_VALUES));
+                        .doesNotContain(privateValues));
     }
 
     @Override

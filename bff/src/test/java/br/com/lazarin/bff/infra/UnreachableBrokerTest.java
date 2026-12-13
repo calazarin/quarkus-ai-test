@@ -1,5 +1,6 @@
 package br.com.lazarin.bff.infra;
 
+import static br.com.lazarin.bff.Submissions.PRIVATE_VALUES;
 import static br.com.lazarin.bff.Submissions.VALID;
 import static br.com.lazarin.bff.Submissions.post;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -49,7 +50,7 @@ class UnreachableBrokerTest {
                 assertThat(line.getMdc("messageId")).isNotNull();
                 assertThat(line.getThrown()).isNotNull();
             });
-            log.assertNothingPrivate();
+            log.assertNothingPrivate(PRIVATE_VALUES);
         }
     }
 }

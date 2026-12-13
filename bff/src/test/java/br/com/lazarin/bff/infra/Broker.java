@@ -8,12 +8,20 @@ import com.rabbitmq.client.ConnectionFactory;
 import com.rabbitmq.client.GetResponse;
 import java.io.IOException;
 import java.time.Duration;
+import java.util.Map;
 import java.util.concurrent.TimeoutException;
 import org.eclipse.microprofile.config.Config;
 import org.eclipse.microprofile.config.ConfigProvider;
 
-/** A test's own connection to the Dev Services RabbitMQ, standing in for the consumer side. */
+/**
+ * A test's own connection to the Dev Services RabbitMQ: it reads what the BFF
+ * published, as the consumer side would, and can make the broker refuse the
+ * BFF's publishes.
+ */
 final class Broker implements AutoCloseable {
+
+    private static final String EXCHANGE = "messages";
+    private static final String ROUTING_KEY = "message.submitted";
 
     private final Connection connection;
     final Channel channel;
@@ -39,6 +47,18 @@ final class Broker implements AutoCloseable {
         }
         assertThat(response).as("a message on %s", queue).isNotNull();
         return response;
+    }
+
+    /**
+     * Makes the broker nack the BFF's publishes until the returned handle is
+     * closed: a bound queue of length 0 that rejects publishes is full from the
+     * start. Closing deletes that queue.
+     */
+    AutoCloseable refusePublishes() throws IOException {
+        String full = channel.queueDeclare("", false, true, true,
+                Map.of("x-max-length", 0, "x-overflow", "reject-publish")).getQueue();
+        channel.queueBind(full, EXCHANGE, ROUTING_KEY);
+        return () -> channel.queueDelete(full);
     }
 
     @Override

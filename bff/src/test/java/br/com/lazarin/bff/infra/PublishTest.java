@@ -81,14 +81,8 @@ class PublishTest {
 
     @Test
     void answers503WhenTheBrokerNacks() throws Exception {
-        // A full queue that refuses publishes makes the broker nack them.
-        String full = broker.channel.queueDeclare("", false, true, true,
-                Map.of("x-max-length", 0, "x-overflow", "reject-publish")).getQueue();
-        broker.channel.queueBind(full, "messages", "message.submitted");
-        try {
+        try (AutoCloseable ignored = broker.refusePublishes()) {
             post(VALID).statusCode(503).contentType(ContentType.JSON).body("error", is("broker_unavailable"));
-        } finally {
-            broker.channel.queueDelete(full);
         }
         accepted(VALID);
     }

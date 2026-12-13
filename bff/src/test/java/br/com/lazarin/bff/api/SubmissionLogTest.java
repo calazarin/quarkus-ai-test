@@ -1,5 +1,6 @@
 package br.com.lazarin.bff.api;
 
+import static br.com.lazarin.bff.Submissions.PRIVATE_VALUES;
 import static br.com.lazarin.bff.Submissions.VALID;
 import static br.com.lazarin.bff.Submissions.accepted;
 import static br.com.lazarin.bff.Submissions.post;
@@ -69,6 +70,6 @@ class SubmissionLogTest {
         post(VALID.replace("\"(11) 99999-8888\"", "[\"(11) 99999-8888\"]")).statusCode(400);
         post(VALID + "garbage").statusCode(400);
 
-        log.assertNothingPrivate();
+        log.assertNothingPrivate(PRIVATE_VALUES);
     }
 }
