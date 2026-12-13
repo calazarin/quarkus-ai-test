@@ -68,6 +68,7 @@ public class MessageResource {
                     PhoneNumber.mask(message.source()), PhoneNumber.mask(message.destination()));
             return new SubmissionResponse(message.messageId());
         } catch (UnconfirmedPublishException unconfirmed) {
+            // Already logged with its cause by MessagePublisher; the 503 is the outcome.
             throw new UnavailableBrokerException(unconfirmed);
         } finally {
             MDC.remove(MDC_KEY);
