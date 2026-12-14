@@ -1,6 +1,6 @@
 # Design — Message Delivery
 
-Related: [PRD](PRD.md) · [specs](specs.md) · [roadmap](roadmap.md) · [GLOSSARY](../GLOSSARY.md) · ADRs [0001](adr/0001-ack-after-delivery-retry-dlq.md), [0002](adr/0002-cloudevents-only-in-subscriber.md), [0003](adr/0003-split-observability-otel-collector.md)
+Related: [PRD](PRD.md) · [specs](specs.md) · [roadmap](roadmap.md) · [acceptance](acceptance.md) · [GLOSSARY](../GLOSSARY.md) · ADRs [0001](adr/0001-ack-after-delivery-retry-dlq.md), [0002](adr/0002-cloudevents-only-in-subscriber.md), [0003](adr/0003-split-observability-otel-collector.md)
 
 ## 1. Overview
 
@@ -160,6 +160,7 @@ In dev mode, the Processor reaches the Subscriber at a configurable URL. Run bot
 ├── message-processor/
 ├── subscriber-service/
 ├── frontend/                      # Next.js
+├── scripts/                       # smoke test, failure scenarios, DLQ redrive, roadmap helpers
 ├── infra/
 │   ├── docker-compose.yml
 │   ├── quarkus-shared/META-INF/   # Config shared by all services: logs, OTel, Dev Services topology
@@ -168,7 +169,8 @@ In dev mode, the Processor reaches the Subscriber at a configurable URL. Run bot
 │   ├── prometheus/prometheus.yml
 │   ├── tempo/tempo.yaml
 │   └── kibana/saved-objects.ndjson
-├── docs/ (PRD, design, specs, roadmap, adr/)
+├── docs/ (PRD, design, specs, roadmap, acceptance, adr/)
+├── README.md                      # how to run and test the system
 ├── GLOSSARY.md
 └── AGENTS.md (CLAUDE.md → AGENTS.md)
 ```

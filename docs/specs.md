@@ -241,7 +241,7 @@ Per roadmap item:
 
 - From M4.2 on, the failure scenarios must also pass against the same stack: `scripts/failure-scenarios.sh` (AC-3, AC-4, AC-5, and the BFF's recovery after a broker outage). It changes the Subscriber's fail mode (S10) and restores it to `none` on exit.
 
-Every PRD acceptance criterion (AC-1…AC-9) is covered by at least one automated test or a documented manual check in M4.
+Every PRD acceptance criterion (AC-1…AC-9) is covered by at least one automated test or a documented manual check in M4. The check for each criterion, and the last run that passed it, is in [acceptance.md](acceptance.md).
 
 ## S16. Message status query (Processor)
 
