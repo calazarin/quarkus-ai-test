@@ -1,4 +1,3 @@
-# Build context is a service directory; the image needs only its native executable.
 # Per-Dockerfile ignore files are a BuildKit feature (default since Docker 23).
 *
 !build/*-runner

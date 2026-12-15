@@ -88,12 +88,13 @@ The first dev start pulls the Dev Services images and can take a few minutes. Se
 (cd frontend && npm test && npm run lint && npm run build)
 ```
 
-Native executables (opt-in, roadmap L.4) are built with GraalVM in a container and need about 6 GB of Docker memory per service build. Stop other stacks first if Docker has less. Skip the JVM jar, and tag the images apart from the JVM ones:
+Native executables are opt-in. They are built with GraalVM in a container and need about 6 GB of Docker memory per service; stop other stacks first if Docker has less.
 
 ```bash
 ./gradlew :bff:build -Dquarkus.native.enabled=true -Dquarkus.native.container-build=true -Dquarkus.package.jar.enabled=false
-./gradlew :bff:build -Dquarkus.native.enabled=true -Dquarkus.native.container-build=true -Dquarkus.package.jar.enabled=false -Dquarkus.container-image.build=true -Dquarkus.container-image.tag=<worktree>
 ```
+
+To also build the image, add `-Dquarkus.container-image.build=true -Dquarkus.container-image.tag=<tag>`. Use a tag that differs from the JVM images, which share the name `message-delivery/<service>`.
 
 The tests have three layers. Unit tests check pure logic with no containers. Service integration tests (`@QuarkusTest`) use real RabbitMQ and MongoDB from Dev Services, with neighbouring services faked. The whole-system checks are the scripts and the Playwright test above. See [docs/specs.md#s15-testing](docs/specs.md#s15-testing).
 
