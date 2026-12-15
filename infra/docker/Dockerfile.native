@@ -1,0 +1,15 @@
+# Native image shared by every Quarkus service. Opt-in (roadmap L.4).
+# Built only when the native executable is requested (-Dquarkus.native.enabled=true);
+# the build context is the service's project directory, so build/*-runner refers to
+# that service's own executable.
+# ubi-minimal, not the micro image: the compose healthchecks run curl (as in Dockerfile.jvm).
+FROM registry.access.redhat.com/ubi10/ubi-minimal:10.3
+
+WORKDIR /work/
+RUN chown 1001 /work \
+    && chmod "g+rwX" /work \
+    && chown 1001:root /work
+COPY --chown=1001:root --chmod=755 build/*-runner /work/application
+
+USER 1001
+ENTRYPOINT ["./application", "-Dquarkus.http.host=0.0.0.0"]

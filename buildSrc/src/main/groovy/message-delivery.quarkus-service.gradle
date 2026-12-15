@@ -47,6 +47,9 @@ quarkus {
     // across checkouts.
     quarkusBuildProperties.put('quarkus.docker.dockerfile-jvm-path',
             relativePath(rootProject.file('infra/docker/Dockerfile.jvm')))
+    // Used only when a native executable is built (-Dquarkus.native.enabled=true), see L.4.
+    quarkusBuildProperties.put('quarkus.docker.dockerfile-native-path',
+            relativePath(rootProject.file('infra/docker/Dockerfile.native')))
 }
 
 tasks.withType(JavaCompile).configureEach {
