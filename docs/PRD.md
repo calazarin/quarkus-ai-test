@@ -27,7 +27,7 @@ A person submits a **Message** (Source, Destination, Original text, optional Tra
 
 - Translation. The system never translates; Translated text is supplied by the person.
 - Real SMS sending or carrier integration.
-- Authentication and authorization.
+- Authentication and authorization ([ADR-0006](adr/0006-authentication-out-of-scope.md)).
 - Message status query API, DLQ redrive tooling.
 - Kubernetes deployment, native images.
 - Non-Brazilian or landline phone numbers.
