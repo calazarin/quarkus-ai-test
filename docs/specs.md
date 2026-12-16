@@ -273,3 +273,19 @@ Every PRD acceptance criterion (AC-1…AC-9) is covered by at least one automate
 - Preconditions: the Processor is up, so that `message-processor.messages` and its binding exist; nothing else consumes `messages.dlq`; one run at a time. Exit codes: `0` done, `1` a publish was not routed or the management API failed, `2` a count that is not a whole number.
 
 **Tests**: by hand against the compose RabbitMQ, not in CI. Checked: a redrive of every message with the properties kept; a redrive with a `count` smaller than the DLQ; an unrouted publish (queue unbound) that exits `1` and leaves the message in the DLQ; a bad argument that exits `2`.
+
+## S18. Kubernetes deployment (local)
+
+A local deployment of the whole system to a Kubernetes cluster, for study. It is not a production deployment: there is no Ingress, no observability stack, and the credentials are the local defaults (ADR-0006).
+
+- Manifests in `infra/k8s/`, a kustomize base (`kubectl apply -k infra/k8s`), namespace `message-delivery`. No Helm.
+- Workloads: RabbitMQ and MongoDB as StatefulSets with a 1 Gi volume each; `subscriber-service` (1 replica), `message-processor` (2 replicas, competing consumers), `bff` (1), `frontend` (1) as Deployments. Services are ClusterIP; names and ports match compose (S14), so the same hostnames work: `rabbitmq:5672`, `mongodb:27017`, `subscriber-service:8082`, `message-processor:8081`, `bff:8080`, `frontend:3000`.
+- Images are `message-delivery/<service>:<tag>` as in compose. The base uses `0.1.0-SNAPSHOT`; set the tag with a kustomize overlay, the same way as `APP_IMAGE_TAG`. `imagePullPolicy: IfNotPresent`, so images loaded into the cluster are used.
+- Start-up order replaces compose's `depends_on` with init containers (busybox `nc` and `wget`): the processor waits for RabbitMQ, MongoDB and the Subscriber's readiness; the BFF waits for RabbitMQ and the Processor's readiness (the Processor declares the queue, design §3); the front end waits for the BFF's readiness.
+- Probes: `/q/health/live` and `/q/health/ready` on the Quarkus services; `/` on the front end; `rabbitmq-diagnostics` and `mongosh ping` on the brokers, as in compose.
+- Configuration by environment variables, the same names as compose: `RABBITMQ_HOST`, `RABBITMQ_USERNAME`/`RABBITMQ_PASSWORD` (from Secret `rabbitmq-credentials`), `QUARKUS_MONGODB_CONNECTION_STRING`, `QUARKUS_REST_CLIENT_SUBSCRIBER_URL`, `BFF_URL`. Pods set `enableServiceLinks: false`, so the Service named `rabbitmq` does not inject a `RABBITMQ_PORT` variable that Quarkus would read.
+- Telemetry is off in the cluster: the Quarkus services set `QUARKUS_OTEL_SDK_DISABLED=true`, and the front end has no `OTEL_EXPORTER_OTLP_ENDPOINT`, so it does not start tracing (S13). Traces, metrics and logs stay in compose.
+- Access: the browser reaches only the front end, through `kubectl port-forward`. The BFF is reached through port-forward for the API only.
+- Security: every pod runs as non-root (`runAsNonRoot`), with privilege escalation off and all capabilities dropped where the image allows it.
+
+**Tests**: by hand against a local kind cluster, not in CI. Checked: all pods ready; one Submission to the BFF returns `202`, the Message is `DELIVERED` with 1 Attempt in MongoDB, and the Subscriber logs its CloudEvent (S9).

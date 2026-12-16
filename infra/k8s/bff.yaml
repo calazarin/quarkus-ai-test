@@ -1,0 +1,90 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: bff
+spec:
+  selector:
+    app: bff
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bff
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: bff
+  template:
+    metadata:
+      labels:
+        app: bff
+    spec:
+      # Service-link variables would set RABBITMQ_PORT=tcp://…, which Quarkus reads as the broker port.
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+      # The BFF must not accept Submissions before the queue exists (design §3): it waits for the
+      # Processor, which declares the queue and is ready only once it consumes (S14).
+      initContainers:
+        - name: wait-for-rabbitmq
+          image: busybox:1.37
+          command: ["sh", "-c", "until nc -z rabbitmq 5672; do sleep 2; done"]
+          securityContext: &waitSecurityContext
+            runAsUser: 65534
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+        - name: wait-for-message-processor
+          image: busybox:1.37
+          command: ["sh", "-c", "until wget -q -O /dev/null http://message-processor:8081/q/health/ready; do sleep 2; done"]
+          securityContext: *waitSecurityContext
+      containers:
+        - name: bff
+          image: message-delivery/bff:0.1.0-SNAPSHOT
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: RABBITMQ_HOST
+              value: rabbitmq
+            - name: RABBITMQ_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: rabbitmq-credentials
+                  key: username
+            - name: RABBITMQ_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: rabbitmq-credentials
+                  key: password
+            # No collector in the cluster (traces and metrics stay in compose, S12).
+            - name: QUARKUS_OTEL_SDK_DISABLED
+              value: "true"
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /q/health/ready
+              port: http
+            periodSeconds: 10
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /q/health/live
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 30
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]

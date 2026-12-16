@@ -1,0 +1,62 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: subscriber-service
+spec:
+  selector:
+    app: subscriber-service
+  ports:
+    - name: http
+      port: 8082
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: subscriber-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: subscriber-service
+  template:
+    metadata:
+      labels:
+        app: subscriber-service
+    spec:
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+      containers:
+        - name: subscriber-service
+          image: message-delivery/subscriber-service:0.1.0-SNAPSHOT
+          imagePullPolicy: IfNotPresent
+          env:
+            # No collector in the cluster (traces and metrics stay in compose, S12).
+            - name: QUARKUS_OTEL_SDK_DISABLED
+              value: "true"
+          ports:
+            - name: http
+              containerPort: 8082
+          readinessProbe:
+            httpGet:
+              path: /q/health/ready
+              port: http
+            periodSeconds: 10
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /q/health/live
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 30
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]

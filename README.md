@@ -98,12 +98,28 @@ To also build the image, add `-Dquarkus.container-image.build=true -Dquarkus.con
 
 The tests have three layers. Unit tests check pure logic with no containers. Service integration tests (`@QuarkusTest`) use real RabbitMQ and MongoDB from Dev Services, with neighbouring services faked. The whole-system checks are the scripts and the Playwright test above. See [docs/specs.md#s15-testing](docs/specs.md#s15-testing).
 
+## Kubernetes (local kind)
+
+S18: the whole system on a local kind cluster, without observability. Create the cluster, load the images, apply the manifests:
+
+```bash
+kind create cluster --name message-delivery --wait 120s
+# Build the four images with the tag you want, e.g. 0.1.0-SNAPSHOT (see "Run the whole system")
+kind load docker-image message-delivery/{bff,message-processor,subscriber-service,frontend}:0.1.0-SNAPSHOT --name message-delivery
+kind load docker-image rabbitmq:4.4.1-management mongo:8.3.17 busybox:1.37 --name message-delivery   # pull on the host first if needed
+kubectl apply -k infra/k8s
+kubectl -n message-delivery wait --for=condition=ready pod --all --timeout=300s
+kubectl -n message-delivery port-forward svc/frontend 3000:3000   # then open http://localhost:3000
+```
+
+Use an overlay to change the image tag for a worktree. The default is `0.1.0-SNAPSHOT`. Delete everything with `kind delete cluster --name message-delivery`.
+
 ## Where things are
 
 ```
 bff/  message-processor/  subscriber-service/   Quarkus services (api, domain, infra packages)
 frontend/                                       Next.js front end
-infra/                                          compose file, OTel Collector, Grafana, Prometheus, Tempo, Kibana
+infra/                                          compose file, Kubernetes manifests (infra/k8s), OTel Collector, Grafana, Prometheus, Tempo, Kibana
 scripts/                                        smoke test, failure scenarios, DLQ redrive, next roadmap items, sync
 docs/                                           PRD, design, specs, roadmap, acceptance checklist, ADRs
 GLOSSARY.md                                     domain terms; code, logs and docs use them
