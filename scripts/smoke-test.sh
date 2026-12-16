@@ -62,7 +62,9 @@ delivered() {
 cloud_event_logged() {
   # Structured console logs (prod profile): each line is JSON, and the CloudEvent is the message field.
   local found
-  found=$(compose logs --since "$started_at" --no-color --no-log-prefix subscriber-service \
+  # No --since: Docker stamps lines with the VM clock, and comparing that with this host clock
+  # misses the line when they differ. The Message ID is unique per run, so no window is needed.
+  found=$(compose logs --no-color --no-log-prefix subscriber-service \
     | jq -Rr --arg id "$message_id" \
       'fromjson? | .message? // empty | fromjson? | select(.specversion == "1.0" and .id == $id) | .id' \
     | grep -x "$message_id" || true)
@@ -70,7 +72,6 @@ cloud_event_logged() {
 }
 
 submission='{"source":"(11) 99999-8888","destination":"(21) 98888-7777","originalText":"Olá, smoke test","translatedText":"Hello"}'
-started_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 submit_response=$(curl --silent --show-error --write-out '\n%{http_code}' \
   --request POST "$bff_url/api/messages" \
   --header 'content-type: application/json' \

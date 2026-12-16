@@ -8,4 +8,4 @@ RUN chown 1001:root /work && chmod g+rwX /work
 COPY --chown=1001:root --chmod=755 build/*-runner /work/application
 
 USER 1001
-ENTRYPOINT ["./application", "-Dquarkus.http.host=0.0.0.0"]
+ENTRYPOINT ["./application"]
