@@ -1,5 +1,7 @@
 package br.com.lazarin.bff.api;
 
+import static br.com.lazarin.bff.Submissions.PASSWORD;
+import static br.com.lazarin.bff.Submissions.USER;
 import static br.com.lazarin.bff.Submissions.VALID;
 import static br.com.lazarin.bff.Submissions.post;
 import static io.restassured.RestAssured.given;
@@ -17,7 +19,7 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
-/** Spec S4: {@code POST /api/messages} answers 202 or 400 with field errors. */
+/** Spec S4: {@code POST /api/messages} answers 202 or 400 with field errors, for authenticated submitters. */
 @QuarkusTest
 class MessageResourceTest {
 
@@ -106,7 +108,7 @@ class MessageResourceTest {
     void rejectsUndecodableBytes() {
         // Looks like UTF-32 to Jackson, then holds an impossible code point.
         byte[] bytes = {0, 0, 0, '{', -1, -1, -1, -1};
-        given().contentType(ContentType.JSON).body(bytes)
+        given().auth().preemptive().basic(USER, PASSWORD).contentType(ContentType.JSON).body(bytes)
                 .when().post("/api/messages")
                 .then().statusCode(400)
                 .body("errors.field", contains("body"));
@@ -114,13 +116,14 @@ class MessageResourceTest {
 
     @Test
     void keepsFrameworkStatusForOtherContentTypes() {
-        given().contentType(ContentType.TEXT).body(VALID)
+        given().auth().preemptive().basic(USER, PASSWORD).contentType(ContentType.TEXT).body(VALID)
                 .when().post("/api/messages")
                 .then().statusCode(415);
     }
 
     @Test
     void keepsFrameworkStatusForOtherMethods() {
-        given().when().delete("/api/messages").then().statusCode(405);
+        given().auth().preemptive().basic(USER, PASSWORD)
+                .when().delete("/api/messages").then().statusCode(405);
     }
 }

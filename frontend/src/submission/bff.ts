@@ -1,6 +1,7 @@
 /**
- * The front end's only knowledge of the BFF: where it is and how it answers
- * (spec S4). Server side only; the browser never calls the BFF.
+ * The front end's only knowledge of the BFF: where it is, how it answers, and
+ * the submitter login it presents (spec S4, ADR-0006). Server side only; the
+ * browser never calls the BFF.
  */
 import { context, isSpanContextValid, propagation, trace } from "@opentelemetry/api";
 import { DRAFT_FIELDS, type Draft, type FieldErrors } from "./draft.ts";
@@ -23,18 +24,25 @@ export type SubmissionOutcome =
 // Longer than the BFF's publish confirm timeout (5 s), so its own 503 arrives first.
 const DEFAULT_TIMEOUT_MS = 10_000;
 
+/** The submitter login the BFF defines (application.properties, ADR-0006). */
+const SUBMITTER_USER = "submitter";
+
 /**
  * Submits the Draft. Configured by the server environment: `BFF_URL`
- * (required; may carry a path prefix) and `BFF_TIMEOUT_MS` (a positive whole
+ * (required; may carry a path prefix), `BFF_SUBMITTER_PASSWORD` (required; the
+ * submitter password the BFF expects) and `BFF_TIMEOUT_MS` (a positive whole
  * number, default 10000).
  *
- * @throws Error if either variable is misconfigured
+ * @throws Error if any of these variables is misconfigured
  */
 export async function submitToBff(draft: Draft): Promise<SubmissionOutcome> {
   const endpoint = messagesEndpoint();
   const timeout = timeoutMillis();
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    Authorization: submitterAuthorization(),
+  };
   // No traceparent unless tracing is on.
-  const headers: Record<string, string> = { "Content-Type": "application/json" };
   propagation.inject(context.active(), headers);
   const submissionTrace = traceId();
   try {
@@ -73,6 +81,15 @@ function messagesEndpoint(): URL {
     throw new Error("BFF_URL is not set");
   }
   return new URL("api/messages", base.endsWith("/") ? base : `${base}/`);
+}
+
+/** The `Authorization` header of the submitter login (ADR-0006). The password is never logged. */
+function submitterAuthorization(): string {
+  const password = process.env.BFF_SUBMITTER_PASSWORD;
+  if (!password) {
+    throw new Error("BFF_SUBMITTER_PASSWORD is not set");
+  }
+  return `Basic ${Buffer.from(`${SUBMITTER_USER}:${password}`).toString("base64")}`;
 }
 
 function timeoutMillis(): number {

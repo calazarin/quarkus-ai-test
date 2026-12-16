@@ -34,6 +34,8 @@ rabbit_ui_port=${RABBITMQ_UI_PORT:-$(env_value RABBITMQ_UI_PORT)}
 rabbit_api="http://localhost:${rabbit_ui_port:-15672}/api"
 rabbit_user="${RABBITMQ_USERNAME:-message-delivery}"
 rabbit_password="${RABBITMQ_PASSWORD:-message-delivery}"
+bff_password="${BFF_SUBMITTER_PASSWORD:-$(env_value BFF_SUBMITTER_PASSWORD)}"
+bff_password="${bff_password:-submitter}"
 timeout_seconds="${SCENARIO_TIMEOUT_SECONDS:-60}"
 
 fail() {
@@ -85,6 +87,7 @@ submit() {
   local response
   response=$(curl --silent --show-error --write-out '\n%{http_code}' \
     --request POST "$bff_url/api/messages" \
+    --user "submitter:$bff_password" \
     --header 'content-type: application/json' \
     --data "$submission") || fail "BFF not reachable at $bff_url (is the compose stack up?)"
   last_code=$(tail -n 1 <<<"$response")
@@ -197,7 +200,7 @@ scenario_broker_flood() {
   compose stop rabbitmq >/dev/null
   local answers
   answers=$(seq 1100 | xargs -P 100 -I{} curl --silent --output /dev/null --write-out '%{http_code}\n' \
-    --request POST "$bff_url/api/messages" --header 'content-type: application/json' \
+    --request POST "$bff_url/api/messages" --user "submitter:$bff_password" --header 'content-type: application/json' \
     --data '{"source":"(11) 99999-8888","destination":"(21) 98888-7777","originalText":"Inundação","translatedText":"Flood"}' \
     | sort | uniq -c)
   echo "$answers"

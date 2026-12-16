@@ -48,6 +48,7 @@ describe("submitToBff (S4, S13)", () => {
   });
   beforeEach(() => {
     process.env.BFF_URL = url;
+    process.env.BFF_SUBMITTER_PASSWORD = "submitter";
     delete process.env.BFF_TIMEOUT_MS;
     logged.length = 0;
     mock.method(console, "error", (...parts: unknown[]) => logged.push(parts.map(String).join(" ")));
@@ -153,6 +154,29 @@ describe("submitToBff (S4, S13)", () => {
     delete process.env.BFF_URL;
 
     await assert.rejects(submitToBff(draft), /BFF_URL/);
+  });
+
+  it("fails loudly when BFF_SUBMITTER_PASSWORD is not configured", async () => {
+    delete process.env.BFF_SUBMITTER_PASSWORD;
+
+    await assert.rejects(submitToBff(draft), /BFF_SUBMITTER_PASSWORD/);
+  });
+
+  it("presents the submitter login as HTTP Basic credentials", async () => {
+    reply = answer(202, '{"messageId":"7f0c"}');
+
+    await submitToBff(draft);
+
+    assert.equal(seenHeaders.authorization, `Basic ${Buffer.from("submitter:submitter").toString("base64")}`);
+  });
+
+  it("logs no password when the BFF rejects the login", async () => {
+    reply = answer(401, "");
+
+    assert.deepEqual(await submitToBff(draft), { status: "unavailable" });
+
+    assert.equal(logged.length, 1);
+    assert.doesNotMatch(logged.join("\n"), /submitter/);
   });
 
   it("sends no traceparent when tracing is off", async () => {

@@ -5,4 +5,5 @@ plugins {
 dependencies {
     implementation 'io.quarkus:quarkus-rest-jackson'
     implementation 'io.quarkus:quarkus-messaging-rabbitmq'
+    implementation 'io.quarkus:quarkus-elytron-security-properties-file'
 }

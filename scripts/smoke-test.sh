@@ -21,6 +21,12 @@ if [ -z "$bff_port" ] && [ -f infra/.env ]; then
   bff_port=$(sed -n 's/^BFF_PORT=//p' infra/.env | tail -n 1)
 fi
 bff_url="http://localhost:${bff_port:-8080}"
+# The submitter password (ADR-0006): the same default as compose when neither source sets it.
+bff_password=${BFF_SUBMITTER_PASSWORD:-}
+if [ -z "$bff_password" ] && [ -f infra/.env ]; then
+  bff_password=$(sed -n 's/^BFF_SUBMITTER_PASSWORD=//p' infra/.env | tail -n 1)
+fi
+bff_password=${bff_password:-submitter}
 timeout_seconds="${SMOKE_TIMEOUT_SECONDS:-30}"
 
 fail() {
@@ -74,6 +80,7 @@ cloud_event_logged() {
 submission='{"source":"(11) 99999-8888","destination":"(21) 98888-7777","originalText":"Olá, smoke test","translatedText":"Hello"}'
 submit_response=$(curl --silent --show-error --write-out '\n%{http_code}' \
   --request POST "$bff_url/api/messages" \
+  --user "submitter:$bff_password" \
   --header 'content-type: application/json' \
   --data "$submission") || fail "BFF not reachable at $bff_url (is the compose stack up?)"
 status_code=$(tail -n 1 <<<"$submit_response")

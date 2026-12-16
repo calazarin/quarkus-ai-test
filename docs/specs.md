@@ -39,7 +39,7 @@ The same field names (camelCase) are used on every hop: the HTTP API, the AMQP b
 
 ## S4. BFF API
 
-`POST /api/messages`, `Content-Type: application/json`
+`POST /api/messages`, `Content-Type: application/json`, `Authorization: Basic` with login `submitter` and password `BFF_SUBMITTER_PASSWORD` (ADR-0006).
 
 Request:
 ```json
@@ -52,15 +52,17 @@ Responses:
 |---|---|---|
 | `202 Accepted` | Valid, published and confirmed by the broker | `{ "messageId": "<uuid>" }` |
 | `400 Bad Request` | Validation failed | `{ "errors": [ { "field": "source", "message": "…" } ] }`, one entry per invalid field |
+| `401 Unauthorized` | No `Authorization` header, or a login or password that does not match | Framework response, with a `WWW-Authenticate: Basic` challenge |
 | `503 Service Unavailable` | Broker unreachable, publish nacked, or confirm timeout (default 5 s) | `{ "error": "broker_unavailable" }` |
 
+- Only `/api/messages` needs credentials; health endpoints stay open. A missing `BFF_SUBMITTER_PASSWORD` stops the BFF from starting outside dev and test (ADR-0006).
 - Unknown JSON fields are ignored. Malformed JSON, a missing body, a body that is not a JSON object, or a field holding an object or array gives `400` with a single `field: "body"` entry. Numbers and booleans are read as text and then validated.
 - Other HTTP failures (e.g. `405`, `415`) keep the framework's response.
 - Exception-to-response mapping happens in one exception mapper per service.
 - A `503` means the broker did not confirm, not that the Message was certainly not published: a publish still in flight or waiting for the connection may reach the broker later. Submitting again creates a new Message ID.
 - Config: `bff.publish.confirm-timeout=5s`.
 
-**Tests**: `@QuarkusTest` with RabbitMQ Dev Service. Cases: 202 publishes the normalized message, 400 per rule, 503 when the channel is down.
+**Tests**: `@QuarkusTest` with RabbitMQ Dev Service. Cases: 202 publishes the normalized message, 400 per rule, 503 when the channel is down, 401 with no credentials, a wrong password or an unknown login (nothing published), and the health endpoint answers without credentials.
 
 ## S5. Broker message (AMQP)
 
@@ -200,7 +202,7 @@ Applied before the CloudEvent is logged, and only to requests that carry a usabl
 ## S13. Front end (Next.js)
 
 - Single page with the form (S1 input fields). Translated text is visibly optional.
-- Submits through a Server Action that calls the BFF at `BFF_URL` (server-only env var, required, may carry a path prefix; `frontend/.env.development` sets `http://localhost:8080` for `next dev`). The browser never calls the BFF. The call times out after `BFF_TIMEOUT_MS` (positive whole number, default 10000, longer than the BFF's confirm timeout).
+- Submits through a Server Action that calls the BFF at `BFF_URL` (server-only env var, required, may carry a path prefix; `frontend/.env.development` sets `http://localhost:8080` for `next dev`). The browser never calls the BFF. It sends `Authorization: Basic` with login `submitter` and `BFF_SUBMITTER_PASSWORD` (required, server-only; ADR-0006). The call times out after `BFF_TIMEOUT_MS` (positive whole number, default 10000, longer than the BFF's confirm timeout).
 - Light client validation mirrors S2 and S3 for UX. It checks the shape of a phone number but not whether the DDD is on the ANATEL list, which only the BFF knows. BFF errors (`400`) are mapped to field messages; an error about no form field (`body`) shows in a banner.
 - `503` shows a "try again" banner, and so does any other answer without a usable result: BFF unreachable, timeout, other status. The input stays in the form after any failure, including a failure of the Server Action call itself (front end unreachable, misconfiguration), which shows the same banner. The form needs JavaScript.
 - On `202`, shows the Message ID with a copy button and resets the form.
@@ -218,7 +220,7 @@ Applied before the CloudEvent is logged, and only to requests that carry a usabl
 - `infra/docker-compose.yml`:
   - Profile `full`: all services + infra. Compose runs prebuilt images `message-delivery/<service>:${APP_IMAGE_TAG}` (default `0.1.0-SNAPSHOT`; the front end is tagged the same), so parallel worktrees can use different tags. The Processor is ready only once its queue has been seen with a consumer, so the topology exists. Each application container has a health check (Quarkus: `/q/health/ready`; front end: `HEALTHCHECK` in its Dockerfile), and `depends_on: condition: service_healthy` orders startup: subscriber-service, then message-processor (also after RabbitMQ and MongoDB), bff (after RabbitMQ and message-processor, which declares the queue), frontend (after bff, with `BFF_URL=http://bff:8080`).
   - Profile `infra`: only RabbitMQ (management image), MongoDB and, from M3.2, observability. Data lives in named volumes.
-  - Local-only security: default RabbitMQ credentials (`RABBITMQ_USERNAME`/`RABBITMQ_PASSWORD`, the same names the Quarkus RabbitMQ connector reads) and MongoDB without authentication.
+  - Local-only security: default RabbitMQ credentials (`RABBITMQ_USERNAME`/`RABBITMQ_PASSWORD`, the same names the Quarkus RabbitMQ connector reads), the default submitter password (`BFF_SUBMITTER_PASSWORD`, ADR-0006; compose gives the BFF and the front end the same default) and MongoDB without authentication.
   - Infrastructure ports (RabbitMQ, MongoDB, later the observability UIs) are published on `127.0.0.1` only, so tools on the developer's machine can reach them but the network cannot. They are overridable via `infra/.env` (template: `infra/.env.example`, which lists every override).
   - Requires Docker Engine 25+ (health check `start_interval`).
   - Health checks on RabbitMQ, Mongo and Elasticsearch, with `depends_on: condition: service_healthy`.

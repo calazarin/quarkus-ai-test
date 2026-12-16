@@ -25,7 +25,7 @@ flowchart LR
 | Component | Responsibility | Owns |
 |---|---|---|
 | Front end (Next.js) | Form UX, light validation, server-side call to the BFF, starts the trace | nothing persistent |
-| BFF (Quarkus) | Authoritative validation and normalization, assigns Message ID, publishes with confirms | the public Submission API |
+| BFF (Quarkus) | Authoritative validation and normalization, assigns Message ID, publishes with confirms, checks the front end's credentials | the public Submission API (ADR-0006) |
 | RabbitMQ | Durable buffer between Submission and Delivery; dead-letter routing | exchange/queue topology |
 | Message Processor (Quarkus) | Records Messages, delivers them, retries, acks/rejects | MongoDB `messages` collection |
 | Subscriber Service (Quarkus) | Receives Deliveries, builds a CloudEvent and logs it; failure injection | nothing persistent |

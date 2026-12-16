@@ -54,8 +54,14 @@ public final class Submissions {
         }).toList();
     }
 
+    /** The submitter login of the test profile (application.properties, ADR-0006). */
+    public static final String USER = "submitter";
+    public static final String PASSWORD = "submitter";
+
+    /** Posts a body as the authenticated submitter of the test profile. */
     public static ValidatableResponse post(String body) {
-        return given().contentType(ContentType.JSON).body(body)
+        return given().auth().preemptive().basic(USER, PASSWORD)
+                .contentType(ContentType.JSON).body(body)
                 .when().post("/api/messages")
                 .then();
     }

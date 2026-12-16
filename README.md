@@ -116,6 +116,7 @@ Contributors and AI agents: read [AGENTS.md](AGENTS.md) before changing anything
 - **Phone numbers are masked in logs.** Each service has one masking function, and the logs show `+55119****8888`, never the raw number. Message text appears only inside the Subscriber's CloudEvent log line.
 - **Delivery is at least once.** A redelivered Message can reach the Subscriber twice with the same CloudEvent `id`. See [docs/design.md](docs/design.md#23-redelivery).
 - **Failed Messages wait in `messages.dlq`.** Redrive them after the cause is fixed with `scripts/redrive-dlq.sh` (see [docs/specs.md#s17-dlq-redrive-operator-script](docs/specs.md#s17-dlq-redrive-operator-script)).
+- **The Submission API needs credentials.** `POST /api/messages` answers `401` without the `submitter` login. The front end sends it from `BFF_SUBMITTER_PASSWORD`; scripts read the same value from `infra/.env` (default `submitter`). Local default only, not for exposed deployments (ADR-0006).
 - **Changed the RabbitMQ user or password?** Those apply only when the RabbitMQ volume is created. Run `down -v` first.
 - **`docker compose ... up --wait` once exited with status 1** on a freshly created stack, with no error in its output; the same command passed on the next run. If it happens, run it again and check `docker compose ps -a`. The cause is not known yet (see the roadmap notes for M4.5).
 - **Port already in use?** Change it in `infra/.env`; see the table above.

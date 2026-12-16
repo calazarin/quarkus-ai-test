@@ -224,7 +224,9 @@ services:
   bff:
     image: message-delivery/bff:${APP_IMAGE_TAG:-0.1.0-SNAPSHOT}
     profiles: [full]
-    environment: *rabbitmq-client
+    environment:
+      <<: *rabbitmq-client
+      BFF_SUBMITTER_PASSWORD: ${BFF_SUBMITTER_PASSWORD:-submitter}
     ports:
       - "127.0.0.1:${BFF_PORT:-8080}:8080"
     depends_on:
@@ -242,6 +244,7 @@ services:
     profiles: [full]
     environment:
       BFF_URL: http://bff:8080
+      BFF_SUBMITTER_PASSWORD: ${BFF_SUBMITTER_PASSWORD:-submitter}
       # Traces only; the front end starts exporting when this is set (S13).
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
     ports:

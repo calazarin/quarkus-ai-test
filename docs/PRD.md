@@ -27,7 +27,7 @@ A person submits a **Message** (Source, Destination, Original text, optional Tra
 
 - Translation. The system never translates; Translated text is supplied by the person.
 - Real SMS sending or carrier integration.
-- Authentication and authorization.
+- Submitter accounts, and authorization. The Submission API accepts only the front end's credentials (ADR-0006).
 - Message status query API, DLQ redrive tooling.
 - Kubernetes deployment, native images.
 - Non-Brazilian or landline phone numbers.
