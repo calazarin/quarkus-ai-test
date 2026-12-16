@@ -1,0 +1,3 @@
+# Per-Dockerfile ignore files are a BuildKit feature (default since Docker 23).
+*
+!build/*-runner

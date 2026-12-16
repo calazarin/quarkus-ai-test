@@ -2,6 +2,7 @@ package br.com.lazarin.bff.infra;
 
 import br.com.lazarin.bff.domain.Message;
 import com.fasterxml.jackson.annotation.JsonInclude;
+import io.quarkus.runtime.annotations.RegisterForReflection;
 import io.smallrye.reactive.messaging.MutinyEmitter;
 import io.smallrye.reactive.messaging.rabbitmq.OutgoingRabbitMQMetadata;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -61,6 +62,8 @@ public class MessagePublisher {
     }
 
     /** The S1 field names and formats, independent of how the domain type evolves or Jackson is set up. */
+    // Serialized by Jackson, which the native image cannot see without this: the body would be {}.
+    @RegisterForReflection
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record Body(
             UUID messageId,
