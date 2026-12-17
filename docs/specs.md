@@ -288,4 +288,6 @@ A local deployment of the whole system to a Kubernetes cluster, for study. It is
 - Access: the browser reaches only the front end, through `kubectl port-forward`. The BFF is reached through port-forward for the API only.
 - Security: every pod runs as non-root (`runAsNonRoot`), with privilege escalation off and all capabilities dropped where the image allows it.
 
-**Tests**: by hand against a local kind cluster, not in CI. Checked: all pods ready; one Submission to the BFF returns `202`, the Message is `DELIVERED` with 1 Attempt in MongoDB, and the Subscriber logs its CloudEvent (S9).
+Scripts: `scripts/k8s-deploy.sh [service...]` builds, loads, applies and restarts the named services, then waits for every workload; `scripts/k8s-smoke-test.sh` runs the S15 end-to-end checks through a port-forward to the BFF, with the Mongo check through `kubectl exec` and the CloudEvent check through `kubectl logs`.
+
+**Tests**: by hand against a local kind cluster, not in CI. Checked: all pods ready; one Submission to the BFF returns `202`, the Message is `DELIVERED` with 1 Attempt in MongoDB, and the Subscriber logs its CloudEvent (S9). `k8s-smoke-test.sh` passes after `k8s-deploy.sh subscriber-service` with a rebuilt image.

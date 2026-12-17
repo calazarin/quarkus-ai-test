@@ -100,19 +100,25 @@ The tests have three layers. Unit tests check pure logic with no containers. Ser
 
 ## Kubernetes (local kind)
 
-S18: the whole system on a local kind cluster, without observability. Create the cluster, load the images, apply the manifests:
+S18: the whole system on a local kind cluster, without observability.
 
 ```bash
-kind create cluster --name message-delivery --wait 120s
-# Build the four images with the tag you want, e.g. 0.1.0-SNAPSHOT (see "Run the whole system")
-kind load docker-image message-delivery/{bff,message-processor,subscriber-service,frontend}:0.1.0-SNAPSHOT --name message-delivery
-kind load docker-image rabbitmq:4.4.1-management mongo:8.3.17 busybox:1.37 --name message-delivery   # pull on the host first if needed
-kubectl apply -k infra/k8s
-kubectl -n message-delivery wait --for=condition=ready pod --all --timeout=300s
-kubectl -n message-delivery port-forward svc/frontend 3000:3000   # then open http://localhost:3000
+kind create cluster --name message-delivery --wait 120s   # once
+scripts/k8s-deploy.sh                                     # build, load, apply, wait for ready
+scripts/k8s-smoke-test.sh                                 # one Message end to end (AC-1, AC-2)
+kubectl -n message-delivery port-forward svc/frontend 3000:3000   # optional: open http://localhost:3000
 ```
 
-Use an overlay to change the image tag for a worktree. The default is `0.1.0-SNAPSHOT`. Delete everything with `kind delete cluster --name message-delivery`.
+After a change to one service, deploy just that one and test again:
+
+```bash
+scripts/k8s-deploy.sh subscriber-service                  # or bff, message-processor, frontend
+scripts/k8s-smoke-test.sh
+```
+
+`k8s-deploy.sh` builds the named images (all four when none are named) with `APP_IMAGE_TAG` (default `0.1.0-SNAPSHOT`), loads them into kind, applies `infra/k8s`, restarts the named Deployments and waits for every workload to roll out. The infra images (RabbitMQ, MongoDB, busybox) are pulled and loaded once, when the node does not have them. Gradle builds with `clean` and `--no-build-cache`: a cached build can skip the image step and leave the old image under the tag.
+
+Delete everything with `kind delete cluster --name message-delivery`.
 
 ## Where things are
 
@@ -120,7 +126,7 @@ Use an overlay to change the image tag for a worktree. The default is `0.1.0-SNA
 bff/  message-processor/  subscriber-service/   Quarkus services (api, domain, infra packages)
 frontend/                                       Next.js front end
 infra/                                          compose file, Kubernetes manifests (infra/k8s), OTel Collector, Grafana, Prometheus, Tempo, Kibana
-scripts/                                        smoke test, failure scenarios, DLQ redrive, next roadmap items, sync
+scripts/                                        smoke tests (compose, kind), Kubernetes deploy, failure scenarios, DLQ redrive, next roadmap items, sync
 docs/                                           PRD, design, specs, roadmap, acceptance checklist, ADRs
 GLOSSARY.md                                     domain terms; code, logs and docs use them
 ```
