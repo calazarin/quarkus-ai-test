@@ -29,7 +29,7 @@ A person submits a **Message** (Source, Destination, Original text, optional Tra
 - Real SMS sending or carrier integration.
 - Authentication and authorization ([ADR-0006](adr/0006-authentication-out-of-scope.md)).
 - Message status query API, DLQ redrive tooling.
-- Kubernetes deployment, native images.
+- Production Kubernetes deployment. A local kind deployment is in scope (S18, L.6); native images are in scope as opt-in (L.4).
 - Non-Brazilian or landline phone numbers.
 
 ## 4. Users

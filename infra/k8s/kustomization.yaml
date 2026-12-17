@@ -1,0 +1,23 @@
+# Local Kubernetes deployment of the whole system (spec S18). Apply with
+#   kubectl apply -k infra/k8s
+# The images are the compose tags; kind needs them loaded first (README, "Kubernetes").
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: message-delivery
+resources:
+  - namespace.yaml
+  - rabbitmq.yaml
+  - mongodb.yaml
+  - subscriber-service.yaml
+  - message-processor.yaml
+  - bff.yaml
+  - frontend.yaml
+images:
+  - name: message-delivery/bff
+    newTag: 0.1.0-SNAPSHOT
+  - name: message-delivery/message-processor
+    newTag: 0.1.0-SNAPSHOT
+  - name: message-delivery/subscriber-service
+    newTag: 0.1.0-SNAPSHOT
+  - name: message-delivery/frontend
+    newTag: 0.1.0-SNAPSHOT

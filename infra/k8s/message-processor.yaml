@@ -1,0 +1,100 @@
+# Competing consumers on one queue (design §3): raise replicas to scale delivery. Each replica
+# is ready only once it consumes, so a Service in front of it never sees an idle one.
+apiVersion: v1
+kind: Service
+metadata:
+  name: message-processor
+spec:
+  selector:
+    app: message-processor
+  ports:
+    - name: http
+      port: 8081
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: message-processor
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: message-processor
+  template:
+    metadata:
+      labels:
+        app: message-processor
+    spec:
+      # Service-link variables would set RABBITMQ_PORT=tcp://…, which Quarkus reads as the broker port.
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+      # The same start-up order as compose's depends_on (S14): the Processor needs the broker,
+      # MongoDB for its indexes, and the Subscriber to be ready before it reports ready.
+      initContainers:
+        - name: wait-for-rabbitmq
+          image: busybox:1.37
+          command: ["sh", "-c", "until nc -z rabbitmq 5672; do sleep 2; done"]
+          securityContext: &waitSecurityContext
+            runAsUser: 65534
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+        - name: wait-for-mongodb
+          image: busybox:1.37
+          command: ["sh", "-c", "until nc -z mongodb 27017; do sleep 2; done"]
+          securityContext: *waitSecurityContext
+        - name: wait-for-subscriber-service
+          image: busybox:1.37
+          command: ["sh", "-c", "until wget -q -O /dev/null http://subscriber-service:8082/q/health/ready; do sleep 2; done"]
+          securityContext: *waitSecurityContext
+      containers:
+        - name: message-processor
+          image: message-delivery/message-processor:0.1.0-SNAPSHOT
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: RABBITMQ_HOST
+              value: rabbitmq
+            - name: RABBITMQ_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: rabbitmq-credentials
+                  key: username
+            - name: RABBITMQ_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: rabbitmq-credentials
+                  key: password
+            - name: QUARKUS_MONGODB_CONNECTION_STRING
+              value: mongodb://mongodb:27017
+            - name: QUARKUS_REST_CLIENT_SUBSCRIBER_URL
+              value: http://subscriber-service:8082
+            # No collector in the cluster (traces and metrics stay in compose, S12).
+            - name: QUARKUS_OTEL_SDK_DISABLED
+              value: "true"
+          ports:
+            - name: http
+              containerPort: 8081
+          readinessProbe:
+            httpGet:
+              path: /q/health/ready
+              port: http
+            periodSeconds: 10
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /q/health/live
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 30
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
