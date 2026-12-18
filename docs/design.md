@@ -130,7 +130,7 @@ The instants are stored as BSON dates; they are written as strings above only fo
 
 ## 5. Observability
 
-See [ADR-0003](adr/0003-split-observability-otel-collector.md).
+See [ADR-0003](adr/0003-split-observability-otel-collector.md). For how to reach these UIs and read the data locally, see [local-inspection.md](local-inspection.md).
 
 - **Quarkus services**: `quarkus-opentelemetry` + `quarkus-micrometer-opentelemetry`. Micrometer metrics, OTel traces and logs (`quarkus.otel.logs.enabled=true`) all go over OTLP to `otel-collector:4317`. Console logs are JSON in production mode.
 - **Next.js**: `@vercel/otel` / OTel Node SDK. Exports traces over OTLP and injects `traceparent` into the BFF call.

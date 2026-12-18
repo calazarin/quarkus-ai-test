@@ -1,17 +1,32 @@
 "use client";
 
-import { useActionState, useState, type SubmitEvent } from "react";
+import { useActionState, useState, type FormEvent, type SubmitEvent } from "react";
 import { submitMessage, type FormState } from "./actions.ts";
 import { checkDraft, DRAFT_FIELDS, readDraft, type Draft, type FieldErrors } from "./draft.ts";
+import { maskPhone } from "./phone-mask.ts";
 
-type Appearance = { label: string; multiline?: boolean; optional?: boolean; placeholder?: string };
+type Appearance = { label: string; multiline?: boolean; optional?: boolean; phone?: boolean; placeholder?: string };
 
 const APPEARANCE: Record<keyof Draft, Appearance> = {
-  source: { label: "Source", placeholder: "(11) 99999-8888" },
-  destination: { label: "Destination", placeholder: "(21) 98888-7777" },
+  source: { label: "Source", phone: true, placeholder: "(11) 99999-8888" },
+  destination: { label: "Destination", phone: true, placeholder: "(21) 98888-7777" },
   originalText: { label: "Original text", multiline: true },
   translatedText: { label: "Translated text", multiline: true, optional: true },
 };
+
+/**
+ * Rewrites a phone field as the person types, so digits alone are enough
+ * (spec S13). Runs on every input, paste included. The caret is moved only
+ * when the text changed, so a selection survives typing that changes nothing.
+ */
+function maskPhoneField(event: FormEvent<HTMLInputElement | HTMLTextAreaElement>) {
+  const input = event.currentTarget;
+  const masked = maskPhone(input.value, input.selectionStart ?? input.value.length);
+  if (masked.value !== input.value) {
+    input.value = masked.value;
+    input.setSelectionRange(masked.caret, masked.caret);
+  }
+}
 
 /**
  * The Server Action, with a failure of the call itself (front end unreachable,
@@ -63,7 +78,7 @@ export function SubmissionForm() {
       {bffErrors?.form && <Banner>{bffErrors.form}</Banner>}
 
       {DRAFT_FIELDS.map((name) => {
-        const { label, multiline, optional, placeholder } = APPEARANCE[name];
+        const { label, multiline, optional, phone, placeholder } = APPEARANCE[name];
         const error = errors[name];
         const Input = multiline ? "textarea" : "input";
         return (
@@ -81,6 +96,7 @@ export function SubmissionForm() {
               required={!optional}
               rows={multiline ? 3 : undefined}
               inputMode={multiline ? undefined : "tel"}
+              onInput={phone ? maskPhoneField : undefined}
               aria-invalid={error ? true : undefined}
               aria-describedby={error ? `${name}-error` : undefined}
               className="rounded border border-zinc-300 bg-transparent px-3 py-2 aria-invalid:border-red-600 dark:border-zinc-700"

@@ -201,6 +201,7 @@ Applied before the CloudEvent is logged, and only to requests that carry a usabl
 
 - Single page with the form (S1 input fields). Translated text is visibly optional.
 - Submits through a Server Action that calls the BFF at `BFF_URL` (server-only env var, required, may carry a path prefix; `frontend/.env.development` sets `http://localhost:8080` for `next dev`). The browser never calls the BFF. The call times out after `BFF_TIMEOUT_MS` (positive whole number, default 10000, longer than the BFF's confirm timeout).
+- Phone fields are masked as they are typed: only digits are kept (at most 11), and the field shows `(DD) 9XXXX-XXXX`, so the person need not type the parentheses, space or hyphen. A `55` country code is dropped only when the input has more than 11 digits (S2). The BFF receives the masked text, and still validates it.
 - Light client validation mirrors S2 and S3 for UX. It checks the shape of a phone number but not whether the DDD is on the ANATEL list, which only the BFF knows. BFF errors (`400`) are mapped to field messages; an error about no form field (`body`) shows in a banner.
 - `503` shows a "try again" banner, and so does any other answer without a usable result: BFF unreachable, timeout, other status. The input stays in the form after any failure, including a failure of the Server Action call itself (front end unreachable, misconfiguration), which shows the same banner. The form needs JavaScript.
 - On `202`, shows the Message ID with a copy button and resets the form.

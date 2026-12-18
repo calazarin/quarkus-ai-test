@@ -18,7 +18,7 @@ Items that change the same area should not run in parallel. An item not listed h
 | `bff/` | M1.1, M1.2, M1.3, M1.4 |
 | `message-processor/` | M2.4, M2.5, M2.6, M2.7, L.1, L.2, L.3 |
 | `subscriber-service/` | M2.1, M2.2, M2.3 |
-| `frontend/` | M1.5, M3.3, M4.4 |
+| `frontend/` | M1.5, M3.3, M4.4, F.1 |
 | `infra/` | M0.5, M3.2, M3.5, M3.6, M4.1, M4.2, M4.3, L.6 |
 
 ## Dependency graph
@@ -134,6 +134,7 @@ graph LR
 
 | ID | Item | Status | Depends on | Blocks | Spec | Notes |
 |---|---|---|---|---|---|---|
+| F.1 | Phone mask in the Submission form | done | M1.5 | — | [S13](specs.md#s13-front-end-nextjs) | Recorded after the fact: built on branch `fe-phone-mask`, not from a planned item. Source and Destination show digits as `(DD) 9XXXX-XXXX` while typing (`frontend/src/submission/phone-mask.ts`). Checked: unit tests (`phone-mask.test.ts`), lint, `tsc`, production build, headless Chromium. Follow-ups: (1) backspacing over a separator re-inserts it, so deleting one digit may take two presses; (2) a typed `+55` shows as `(55) …` until the number passes 11 digits; (3) landlines are shown in the mobile shape, which the form accepts only for mobiles; (4) not run on compose: rebuild the front end image (`docker build -t message-delivery/frontend:0.1.0-SNAPSHOT frontend`) and recreate the `frontend` container. |
 | L.1 | Message status query endpoint | done | M2.5 | — | [S16](specs.md#s16-message-status-query-processor) | Served by the Processor (`GET /api/messages/{messageId}`, port 8081), which owns MongoDB; the Processor has no published port in compose, so only services on the compose network reach it. Follow-ups: the BFF does not proxy it yet, and the front end does not show it (M4.4 reads the Message ID only). The 503 path is tested through the exception mapper, not with MongoDB actually down. |
 | L.2 | DLQ redrive tool | done | M2.6 | — | [S17](specs.md#s17-dlq-redrive-operator-script) | `scripts/redrive-dlq.sh` moves messages from `messages.dlq` back to the Processor's queue through the management API: publish, then remove from the DLQ (at-least-once). Chosen over the RabbitMQ shovel plugin, which needs a broker change to enable. Checked by hand against compose only, not in CI. Follow-up: the MongoDB outage problem is unchanged. Every Message consumed during an outage longer than the S6 waits is dead-lettered unrecorded, and needs a redrive. Pausing consumption instead needs a spec change, not done here. |
 | L.3 | Delayed-queue retry (supersede in-process backoff, new ADR) | done | M2.6 | — | [S6](specs.md#s6-message-processor) | Retries wait in delayed retry queues, not in the Processor (ADR-0005, which supersedes ADR-0001's retry part). `RetrySchedule` owns the backoff, `RetryTopology` declares the queues at start-up, `RetryQueues` republishes copies with an `x-attempts` header, and `SubscriberClient` makes one Attempt. `@Retry` and `quarkus-smallrye-fault-tolerance` are gone. Follow-ups: the redrive script drops `x-attempts`, so a redriven Message starts a new Delivery (S17); queues are named by base delay, so a backoff change leaves the old queues behind for manual deletion; the Processor no longer starts without the broker, as it already needed MongoDB for its indexes. Checked by the Dev Services tests only; not yet checked by hand against compose, and the redrive script change is not tested. |
