@@ -5,10 +5,31 @@ How to reach the UIs and data stores when the full stack runs under Docker Compo
 Start the stack first:
 
 ```bash
-docker compose -f infra/docker-compose.yml --profile full up --wait
+scripts/start-local.sh            # starts the full stack, waits until healthy, prints the URLs
+scripts/start-local.sh --build    # same, after rebuilding the images (slow: runs the Gradle tests)
 ```
 
-Use `--profile infra` instead to start only the backends (RabbitMQ, MongoDB, Elasticsearch, Kibana, Prometheus, Tempo, Grafana, OTel Collector) without the application containers.
+`start-local.sh` only starts existing images. After a front-end change, use `--build`, or rebuild just the front end and recreate its container:
+
+```bash
+docker build -t message-delivery/frontend:0.1.0-SNAPSHOT frontend
+docker compose -f infra/docker-compose.yml --profile full up -d --force-recreate frontend
+```
+
+It exits `1` when a container is unhealthy or the wait exceeds `START_TIMEOUT_SECONDS` (default 600).
+
+Stop the stack with:
+
+```bash
+scripts/stop-local.sh             # stops and removes containers, keeps data volumes
+scripts/stop-local.sh --purge     # also deletes the data volumes (MongoDB, RabbitMQ, Elasticsearch, Grafana)
+```
+
+To run only the backends (RabbitMQ, MongoDB, Elasticsearch, Kibana, Prometheus, Tempo, Grafana, OTel Collector) without the application containers, use `--profile infra` with compose directly:
+
+```bash
+docker compose -f infra/docker-compose.yml --profile infra up -d --wait
+```
 
 ## Ports and credentials
 
