@@ -17,7 +17,7 @@ Next.js front end ──POST──▶ BFF (Quarkus) ──AMQP, confirmed──�
 - **Subscriber Service** (`subscriber-service/`, Quarkus): receives a Delivery, logs it as a CloudEvent, and can inject failures for testing.
 - **Observability** (`infra/`): logs go to Kibana, metrics and traces to Grafana (Prometheus, Tempo).
 
-The design is in [docs/design.md](docs/design.md). The exact contracts are in [docs/specs.md](docs/specs.md). The product requirements and the acceptance criteria are in [docs/PRD.md](docs/PRD.md); the evidence that each criterion holds is in [docs/acceptance.md](docs/acceptance.md).
+To look inside a running stack (ports, Kibana, Grafana, Subscriber logs, MongoDB queries), see [docs/local-inspection.md](docs/local-inspection.md). The design is in [docs/design.md](docs/design.md). The exact contracts are in [docs/specs.md](docs/specs.md). The product requirements and the acceptance criteria are in [docs/PRD.md](docs/PRD.md); the evidence that each criterion holds is in [docs/acceptance.md](docs/acceptance.md).
 
 ## Prerequisites
 
