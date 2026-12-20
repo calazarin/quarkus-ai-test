@@ -30,8 +30,22 @@ setting() {
 tag=$(setting APP_IMAGE_TAG 0.1.0-SNAPSHOT)
 
 if [ "${1:-}" = "--build" ]; then
-  ./gradlew build -Dquarkus.container-image.build=true -Dquarkus.container-image.tag="$tag"
+  # Build and configuration caches can restore outputs without creating the images, so turn them off.
+  ./gradlew build --no-build-cache --no-configuration-cache -Dquarkus.container-image.build=true -Dquarkus.container-image.tag="$tag"
   docker build -t "message-delivery/frontend:$tag" frontend
+fi
+
+# Compose would try to pull a missing local image from a registry and fail with a misleading
+# "pull access denied", so check for the app images first.
+missing=""
+for name in bff message-processor subscriber-service frontend; do
+  if ! docker image inspect "message-delivery/$name:$tag" >/dev/null 2>&1; then
+    missing+=" message-delivery/$name:$tag"
+  fi
+done
+if [ -n "$missing" ]; then
+  echo "Missing local image(s):$missing. Run scripts/start-local.sh --build." >&2
+  exit 1
 fi
 
 "${compose[@]}" up -d
@@ -75,3 +89,4 @@ printf '  %-11s %s\n' "Front end" "http://localhost:$(setting FRONTEND_PORT 3000
 printf '  %-11s %s\n' "Grafana" "http://localhost:$(setting GRAFANA_PORT 3001)  (user admin, password $(setting GRAFANA_ADMIN_PASSWORD admin))"
 printf '  %-11s %s\n' "Kibana" "http://localhost:$(setting KIBANA_PORT 5601)"
 printf '  %-11s %s\n' "MongoDB" "mongodb://localhost:$(setting MONGODB_PORT 27017)  (no login)"
+printf '  %-11s %s\n' "RabbitMQ" "http://localhost:$(setting RABBITMQ_UI_PORT 15672)  (user $(setting RABBITMQ_USERNAME message-delivery), password $(setting RABBITMQ_PASSWORD message-delivery))"
