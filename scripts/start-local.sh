@@ -89,3 +89,4 @@ printf '  %-11s %s\n' "Front end" "http://localhost:$(setting FRONTEND_PORT 3000
 printf '  %-11s %s\n' "Grafana" "http://localhost:$(setting GRAFANA_PORT 3001)  (user admin, password $(setting GRAFANA_ADMIN_PASSWORD admin))"
 printf '  %-11s %s\n' "Kibana" "http://localhost:$(setting KIBANA_PORT 5601)"
 printf '  %-11s %s\n' "MongoDB" "mongodb://localhost:$(setting MONGODB_PORT 27017)  (no login)"
+printf '  %-11s %s\n' "RabbitMQ" "http://localhost:$(setting RABBITMQ_UI_PORT 15672)  (user $(setting RABBITMQ_USERNAME message-delivery), password $(setting RABBITMQ_PASSWORD message-delivery))"
